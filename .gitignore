@@ -2,8 +2,15 @@
 /target/
 build/
 dist/
+# Duplicate Aiken output (the canonical blueprint is blueprint/plutus.json)
+on-chain/plutus.json
 # Generated code (e.g. blueprint bundled into the off-chain library)
 *.generated.ts
+
+# Devnet runtime artifacts
+devnet/logs/
+devnet/.yaci-devnet.log
+devnet/yaci-cli.history
 
 # Dependencies
 node_modules/
