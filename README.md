@@ -79,6 +79,25 @@ once. The CLI (`off-chain/src/operations.ts`), the frontend
 only the signer/submitter differs (MeshWallet vs CIP-30 BrowserWallet). Admin
 operations that need a secret stay Node-only in `off-chain/src/operations.ts`.
 
+## Platform backend (`platform/`)
+
+A **Hono** service for the Platform Operator: tenant provisioning/lifecycle,
+CIP-30 operator/user auth, RBAC guards (from the `@fiscus/core` role contract),
+an on-chain `audit_log`, and a per-tenant contact directory with role-filtered
+PII. It uses PostgreSQL (`PLATFORM_DB_URL`) and the shared `@fiscus/core`.
+
+```bash
+just -f platform/Justfile build
+just -f platform/Justfile test
+PLATFORM_BACKEND=1 PLATFORM_DB_URL=postgres://fiscus:fiscus@localhost:5432/fiscus \
+  just -f platform/Justfile dev
+```
+
+Endpoints: `/auth/nonce`, `/auth/login`, `/auth/logout`, `/me`, `/tenants[...]`,
+`/tenants/:id/directory`. **Two-phase onboarding** (operator builds an unsigned
+tx, the Owner signs with a CIP-30 wallet) is planned; the role source of truth is
+the DB, with an on-chain mirror documented as a future (**hybrid**) option.
+
 ## Admin operations
 
 ```bash
