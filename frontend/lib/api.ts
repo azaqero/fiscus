@@ -16,11 +16,18 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+export interface TenantMembership {
+  id: string;
+  name: string;
+  roles: string[];
+}
+
 export interface Me {
   keyHash: string;
   kind: "operator" | "user";
   roles: string[];
   activeTenant: string | null;
+  tenants: TenantMembership[];
 }
 
 export interface DataSignature {
@@ -37,4 +44,9 @@ export const api = {
     }),
   logout: () => request<{ ok: boolean }>("/auth/logout", { method: "POST" }),
   me: () => request<Me>("/me"),
+  switchTenant: (id: string) =>
+    request<{ activeTenant: string | null; roles: string[] }>("/session/tenant", {
+      method: "POST",
+      body: JSON.stringify({ id }),
+    }),
 };

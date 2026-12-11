@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
+import OrgSelector from "@/components/OrgSelector";
 import { screenPath, sectionsFor } from "@/lib/auth/roles";
 import { useSession } from "@/lib/auth/session";
 
@@ -35,13 +36,20 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <Link href="/app" style={{ fontWeight: 700, marginBottom: 8 }}>
           fiscus
         </Link>
+        <OrgSelector />
+        <Link href="/app" style={{ color: "#666" }}>
+          Home
+        </Link>
         {sections.map((screen) => (
           <Link key={screen} href={screenPath(screen)} style={{ textTransform: "capitalize" }}>
             {screen}
           </Link>
         ))}
         <div style={{ marginTop: "auto", fontSize: 12, color: "#666" }}>
-          {session.kind} · {session.roles.join(", ") || "no roles"}
+          <div>{session.tenants.find((t) => t.id === session.activeTenant)?.name ?? "no workspace"}</div>
+          <div>
+            {session.kind} · {session.roles.join(", ") || "no roles"}
+          </div>
         </div>
       </nav>
       <main style={{ flex: 1, padding: 24 }}>{children}</main>

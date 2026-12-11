@@ -6,11 +6,19 @@ import {
   landingScreen,
   permissionFor,
   sectionsFor,
+  type Permission,
   type Role,
   type ScreenKey,
 } from "@fiscus/core";
 
-export { canSee, permissionFor, sectionsFor, type Role, type ScreenKey };
+export {
+  canSee,
+  permissionFor,
+  sectionsFor,
+  type Permission,
+  type Role,
+  type ScreenKey,
+};
 
 export function screenPath(screen: ScreenKey): string {
   return `/app/${screen}`;

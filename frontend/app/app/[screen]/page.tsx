@@ -2,6 +2,7 @@
 
 import { useParams } from "next/navigation";
 
+import ScreenView from "@/components/ScreenView";
 import { canSee, type ScreenKey } from "@/lib/auth/roles";
 import { useSession } from "@/lib/auth/session";
 
@@ -15,13 +16,5 @@ export default function ScreenPage() {
     return <p>No access to this screen for your role.</p>;
   }
 
-  return (
-    <div>
-      <h1 style={{ textTransform: "capitalize" }}>{screen}</h1>
-      <p style={{ color: "#555" }}>
-        This screen is scoped to your role. Its data widgets are wired in the next
-        step.
-      </p>
-    </div>
-  );
+  return <ScreenView screen={screen} />;
 }
