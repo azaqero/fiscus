@@ -1,6 +1,7 @@
 import { paymentKeyHashOf, verifyWalletSignature } from "@fiscus/core";
 import { serve } from "@hono/node-server";
 import { Hono } from "hono";
+import { cors } from "hono/cors";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 
 import { createNonceStore } from "./auth/nonce.js";
@@ -45,6 +46,14 @@ const auth = new AuthService(
 
 const app = new Hono();
 const SESSION_COOKIE = "fiscus_session";
+
+app.use(
+  "*",
+  cors({
+    origin: process.env.PLATFORM_CORS_ORIGIN ?? "http://localhost:3000",
+    credentials: true,
+  }),
+);
 
 function sessionOf(c: Parameters<typeof getCookie>[0]) {
   const token = getCookie(c, SESSION_COOKIE);

@@ -1,0 +1,40 @@
+// Client for the platform backend. Auth uses an httpOnly cookie, so every call
+// sends credentials.
+
+const BASE = process.env.NEXT_PUBLIC_PLATFORM_URL ?? "http://localhost:8787";
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${BASE}${path}`, {
+    credentials: "include",
+    ...init,
+    headers: { "content-type": "application/json" },
+  });
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(body.error ?? res.statusText);
+  }
+  return res.json() as Promise<T>;
+}
+
+export interface Me {
+  keyHash: string;
+  kind: "operator" | "user";
+  roles: string[];
+  activeTenant: string | null;
+}
+
+export interface DataSignature {
+  key: string;
+  signature: string;
+}
+
+export const api = {
+  nonce: () => request<{ nonce: string; expiresAt: number }>("/auth/nonce", { method: "POST" }),
+  login: (body: { nonce: string; signature: DataSignature; address: string }) =>
+    request<{ kind: string; roles: string[]; activeTenant: string | null }>("/auth/login", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  logout: () => request<{ ok: boolean }>("/auth/logout", { method: "POST" }),
+  me: () => request<Me>("/me"),
+};
