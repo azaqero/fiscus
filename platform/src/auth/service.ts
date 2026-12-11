@@ -67,7 +67,7 @@ export class AuthService {
       const session = this.cfg.sessions.create({
         keyHash,
         kind: "operator",
-        roles: [],
+        roles: ["operator"],
         activeTenant: null,
       });
       await this.deps.audit({ actor: keyHash, action: "auth.login.operator" });

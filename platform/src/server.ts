@@ -8,7 +8,17 @@ import { AuthError, AuthService } from "./auth/service.js";
 import { createSessionStore } from "./auth/session.js";
 import { loadConfig } from "./config.js";
 import { applySchema, createPool } from "./db/client.js";
+import { requireCapability } from "./rbac.js";
 import { findOperator, rolesForKey, writeAudit } from "./repo.js";
+import {
+  archiveTenant,
+  createTenant,
+  getTenant,
+  listTenants,
+  suspendTenant,
+  TenantError,
+  updateTenantName,
+} from "./tenants.js";
 
 const config = loadConfig();
 const pool = createPool(config.dbUrl);
@@ -27,6 +37,23 @@ const auth = new AuthService(
 
 const app = new Hono();
 const SESSION_COOKIE = "fiscus_session";
+
+function sessionOf(c: Parameters<typeof getCookie>[0]) {
+  const token = getCookie(c, SESSION_COOKIE);
+  return token ? auth.session(token) : null;
+}
+
+function require(c: Parameters<typeof getCookie>[0], capability: Parameters<typeof requireCapability>[1]) {
+  const session = sessionOf(c);
+  if (!session) return { error: true as const, status: 401 as const };
+  if (!requireCapability(session.roles, capability)) return { error: true as const, status: 403 as const };
+  return { error: false as const, session };
+}
+
+function handle(error: unknown) {
+  if (error instanceof TenantError) return { error: error.message, status: error.status };
+  throw error;
+}
 
 app.get("/health", async (c) => {
   try {
@@ -71,8 +98,7 @@ app.post("/auth/logout", (c) => {
 });
 
 app.get("/me", (c) => {
-  const token = getCookie(c, SESSION_COOKIE);
-  const session = token ? auth.session(token) : null;
+  const session = sessionOf(c);
   if (!session) return c.json({ error: "unauthenticated" }, 401);
   return c.json({
     keyHash: session.keyHash,
@@ -82,7 +108,79 @@ app.get("/me", (c) => {
   });
 });
 
-// Tenant lifecycle, directory and reports routes land in later PRs.
+// --- Tenant lifecycle (operator) ---
+
+app.post("/tenants", async (c) => {
+  const guard = require(c, "tenant:create");
+  if (guard.error) return c.json({ error: "unauthorized" }, guard.status);
+  const body = await c.req.json<{ name: string; network: string; ownerKeyHash: string }>();
+  try {
+    const tenant = await createTenant(pool, { ...body, actor: guard.session.keyHash });
+    return c.json(tenant, 201);
+  } catch (error) {
+    const h = handle(error);
+    return c.json({ error: h.error }, h.status);
+  }
+});
+
+app.get("/tenants", async (c) => {
+  const session = sessionOf(c);
+  if (!session) return c.json({ error: "unauthorized" }, 401);
+  if (session.kind !== "operator") return c.json({ error: "forbidden" }, 403);
+  return c.json(await listTenants(pool));
+});
+
+app.get("/tenants/:id", async (c) => {
+  const session = sessionOf(c);
+  if (!session) return c.json({ error: "unauthorized" }, 401);
+  const id = c.req.param("id");
+  if (session.kind !== "operator" && session.activeTenant !== id) {
+    return c.json({ error: "forbidden" }, 403);
+  }
+  const tenant = await getTenant(pool, id);
+  return tenant ? c.json(tenant) : c.json({ error: "not_found" }, 404);
+});
+
+app.patch("/tenants/:id", async (c) => {
+  const guard = require(c, "tenant:update");
+  if (guard.error) return c.json({ error: "unauthorized" }, guard.status);
+  const body = await c.req.json<{ name: string }>();
+  try {
+    const tenant = await updateTenantName(pool, {
+      id: c.req.param("id"),
+      name: body.name,
+      actor: guard.session.keyHash,
+    });
+    return c.json(tenant);
+  } catch (error) {
+    const h = handle(error);
+    return c.json({ error: h.error }, h.status);
+  }
+});
+
+app.post("/tenants/:id/suspend", async (c) => {
+  const guard = require(c, "tenant:suspend");
+  if (guard.error) return c.json({ error: "unauthorized" }, guard.status);
+  try {
+    return c.json(await suspendTenant(pool, { id: c.req.param("id"), actor: guard.session.keyHash }));
+  } catch (error) {
+    const h = handle(error);
+    return c.json({ error: h.error }, h.status);
+  }
+});
+
+app.post("/tenants/:id/archive", async (c) => {
+  const guard = require(c, "tenant:archive");
+  if (guard.error) return c.json({ error: "unauthorized" }, guard.status);
+  try {
+    return c.json(await archiveTenant(pool, { id: c.req.param("id"), actor: guard.session.keyHash }));
+  } catch (error) {
+    const h = handle(error);
+    return c.json({ error: h.error }, h.status);
+  }
+});
+
+// Provisioning (two-phase onboarding) and directory/report routes land later.
 
 async function main(): Promise<void> {
   await applySchema(pool);
