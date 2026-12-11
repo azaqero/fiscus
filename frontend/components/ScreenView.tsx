@@ -34,6 +34,7 @@ import {
 import ConnectionDrawer from "@/components/ConnectionDrawer";
 import MemberList from "@/components/MemberList";
 import TxPanel, { txBusy, type TxState } from "@/components/TxPanel";
+import ChainNotice from "@/components/ChainNotice";
 
 type Status = { kind: "idle" | "busy" | "ok" | "error"; message?: string };
 
@@ -518,17 +519,24 @@ export default function ScreenView({ screen }: { screen: ScreenKey }) {
         <div className="chips">
           <span className="chip">{capabilityLabel(screen, permission)}</span>
           <span className={`net ${deployment.network}`}>{deployment.network}</span>
-          {snapshot.loading && <span className="chip">reading chain…</span>}
         </div>
       </header>
-      {snapshot.error && (
-        <p className="error small" role="alert">
-          ⚠ {snapshot.error}
-        </p>
-      )}
+
+      <ChainNotice
+        error={snapshot.error}
+        loading={snapshot.loading}
+        onRetry={() => void snapshot.refresh()}
+        onConfigure={() => setConnOpen(true)}
+      />
       {statusLine}
       {body}
 
+      <ConnectionDrawer
+        open={connOpen}
+        initial={snapshot.providerUrl}
+        onClose={() => setConnOpen(false)}
+        onSave={snapshot.saveProvider}
+      />
       <TxPanel
         tx={tx}
         explorer={deployment ? explorerBase(deployment.network) : explorerBase("preprod")}

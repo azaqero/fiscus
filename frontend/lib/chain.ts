@@ -72,9 +72,9 @@ export async function assertProviderReachable(
     await provider.get("blocks/latest");
   } catch (error) {
     const detail = error instanceof Error ? maskUrls(error.message) : String(error);
-    const where = /localhost|127\.0\.0\.1|\[::1\]/.test(url) ? url : "el provider configurado";
+    const where = /localhost|127\.0\.0\.1|\[::1\]/.test(url) ? url : "the configured provider";
     throw new Error(
-      `No pude leer la cadena con ${where}. Revisá la URL y la API key. Detalle: ${detail}`,
+      `Could not read the chain from ${where}. Check the URL and the API key. Detail: ${detail}`,
     );
   }
 }

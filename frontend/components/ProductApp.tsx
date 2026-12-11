@@ -26,6 +26,7 @@ import { landingPath } from "@/lib/auth/roles";
 import { useSession } from "@/lib/auth/session";
 import { useWallet } from "@/lib/wallet";
 import WalletAuthAction from "@/components/WalletAuthAction";
+import ChainNotice from "@/components/ChainNotice";
 import ConnectionDrawer from "@/components/ConnectionDrawer";
 import MemberList from "@/components/MemberList";
 import TxPanel, { txBusy, type TxState } from "@/components/TxPanel";
@@ -56,6 +57,8 @@ export default function ProductApp() {
   const [depositAmount, setDepositAmount] = useState("10");
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const [tx, setTx] = useState<TxState | null>(null);
+  const [chainError, setChainError] = useState<string | null>(null);
+  const [chainLoading, setChainLoading] = useState(false);
 
   useEffect(() => {
     setProviderUrl(loadProviderUrl());
@@ -92,7 +95,8 @@ export default function ProductApp() {
   const refresh = useCallback(
     async (connected = wallet, connection = providerUrl) => {
       if (!deployment || !connection) return;
-      setStatus({ kind: "busy", message: "Reading the chain…" });
+      setChainLoading(true);
+      setChainError(null);
       try {
         const provider = makeProvider(connection);
         await assertProviderReachable(provider, connection);
@@ -107,9 +111,10 @@ export default function ProductApp() {
         if (connected) {
           setStreams(await fetchVestingStreams(provider, deployment, connected.keyHash));
         }
-        setStatus({ kind: "ok", message: "" });
       } catch (e) {
-        setStatus({ kind: "error", message: (e as Error).message });
+        setChainError((e as Error).message);
+      } finally {
+        setChainLoading(false);
       }
     },
     [deployment, providerUrl, treasuryAddress, wallet],
@@ -301,6 +306,13 @@ export default function ProductApp() {
         onSave={saveProvider}
       />
 
+      <ChainNotice
+        error={chainError}
+        loading={chainLoading}
+        onRetry={() => void refresh()}
+        onConfigure={() => setProviderOpen(true)}
+      />
+
       <p className={`role-line ${role}`}>{roleCopy(role, roles, deployment.parameters.threshold, streams.length)}</p>
 
       <div className="split">
@@ -336,7 +348,7 @@ export default function ProductApp() {
               <div className="row">
                 <input value={depositAmount} onChange={(e) => setDepositAmount(e.target.value)} inputMode="decimal" />
                 <span className="muted">ADA</span>
-                <button onClick={deposit} disabled={status.kind === "busy" || txBusy(tx)}>
+                <button onClick={deposit} disabled={status.kind === "busy" || chainLoading || txBusy(tx)}>
                   Deposit
                 </button>
               </div>
