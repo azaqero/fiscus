@@ -85,18 +85,28 @@ test-core:
     @echo '{{BOLD + CYAN}}▶ core · typecheck · @fiscus/core{{NORMAL}}'
     @just -f core/Justfile test
 
+# --- Platform backend (Hono + node:sqlite) ---
+build-platform:
+    @echo '{{BOLD + CYAN}}▶ platform · building · Hono{{NORMAL}}'
+    @just -f platform/Justfile build
+
+test-platform:
+    @echo '{{BOLD + CYAN}}▶ platform · testing · Hono{{NORMAL}}'
+    @just -f platform/Justfile test
+
 # --- Aggregate tasks ---
-build: build-core build-on-chain build-off-chain build-frontend
+build: build-core build-on-chain build-off-chain build-platform build-frontend
     @echo '{{BOLD + GREEN}}✓ Build complete{{NORMAL}}'
 
 # Build the blueprint first (consumers read ../blueprint/plutus.json), then run
 # each component's tests in role order. A fullstack `protocol` component is the
 # blueprint producer, so it builds and tests first.
-test: build-core test-core build-on-chain test-on-chain test-off-chain test-integration test-frontend
+test: build-core test-core build-on-chain test-on-chain test-off-chain build-platform test-platform test-integration test-frontend
     @echo '{{BOLD + BLACK + BG_GREEN}}  ✓  All tests passed  {{NORMAL}}'
 
 clean:
     just -f core/Justfile clean
+    just -f platform/Justfile clean
     just -f on-chain/Justfile clean
     just -f off-chain/Justfile clean
     just -f devnet/Justfile clean

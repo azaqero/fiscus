@@ -92,7 +92,7 @@ payroll→payroll,grants; signer→budget,audit (read); funder→audit,cashflow
 | Layer | What | Approach |
 |-------|------|----------|
 | Unit | idempotent upsert, TTL, role filter map | Vitest |
-| Integration | totals reconcile with receipts, export parity, cross-tenant | Vitest + in-memory SQLite |
+| Integration | totals reconcile with receipts, export parity, cross-tenant | Vitest + Postgres test schema |
 | Contract | lazy fill + refresh against devnet | Yaci |
 
 ## Migration / Rollout

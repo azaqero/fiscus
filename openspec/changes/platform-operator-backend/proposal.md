@@ -42,7 +42,7 @@ None.
 ## Approach
 
 Add an HTTP service alongside `off-chain/`, reusing `api.ts` and `deployment`
-modules. A relational DB (SQLite dev / Postgres-compatible) stores operators,
+modules. A PostgreSQL DB (node-postgres) stores operators,
 tenants, roles, audit, and directory; deployment JSON stays git-tracked and
 DB-indexed. Operator auth verifies a CIP-30 signature against the allowlist;
 guards enforce `spec/roles.md`.

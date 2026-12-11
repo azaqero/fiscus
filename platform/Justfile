@@ -1,0 +1,19 @@
+# Platform backend (Hono + node:sqlite) — operator console API.
+# Part of fiscus.
+
+_install:
+    @if [ ! -d node_modules ] || [ package.json -nt node_modules ]; then npm install --no-fund --no-audit --loglevel=error; fi
+    @if [ ! -d ../core/node_modules ]; then (cd ../core && npm install --no-fund --no-audit --loglevel=error); fi
+    @(cd ../core && npm run --silent build)
+
+build: _install
+    @npm run --silent build
+
+test: _install
+    @npm run --silent test
+
+dev: _install
+    @npm run dev
+
+clean:
+    @rm -rf node_modules dist

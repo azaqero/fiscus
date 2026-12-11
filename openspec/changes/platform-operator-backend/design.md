@@ -19,7 +19,7 @@ signs it with a CIP-30 wallet, and the service submits the signed transaction.
 |----------|--------------|--------------------|
 | Service location | Extend `off-chain/`; bespoke server | **New `platform/`** as its own package. Keeps `off-chain` browser-safe and CLI-focused. |
 | Shared chain logic | platform imports off-chain source; duplicate | **Extract `core/` (`@fiscus/core`)**: shared chain modules + role contract; off-chain/frontend/platform consume it. No cross-component source imports (AGENTS rule 5). |
-| Persistence | JSON only; Postgres-only | **Drizzle ORM (SQLite dev / Postgres prod)**. Portable, type-safe, reversible migrations. |
+| Persistence | JSON only; SQLite; Drizzle | **PostgreSQL (node-postgres)** with async repositories. Same engine in dev/test/prod; no native build. |
 | Auth | Email/password; API key | **CIP-30 challenge-response**: nonce + `signData` + signature verify; signed session cookie. No passwords. |
 | Roles source of truth | On-chain; hybrid | **DB now** + audit log; hybrid DB→chain mirror documented as future (ADR). |
 | On-chain user signature | Operator-held tenant key; Owner runs CLI | **Operator builds unsigned tx, Owner signs via CIP-30, service submits.** No tenant keys server-side. |
@@ -79,7 +79,7 @@ Status changes write `audit_log`; archive checks `closed_on_chain_at`.
 | `platform/src/rbac.ts` | Create | role catalog, guards, assignment |
 | `platform/src/tenants.ts` | Create | lifecycle + two-phase onboarding |
 | `platform/src/directory.ts` | Create | directory CRUD + PII serializer |
-| `platform/src/db/schema.ts` | Create | Drizzle schema |
+| `platform/src/db/schema.ts` | Create | Postgres DDL + row types (pg) |
 | `platform/src/db/migrations/` | Create | reversible migrations |
 | `off-chain/src/deployment.ts` | Modify | expose `newDeployment`/status helpers |
 | `off-chain/src/onboard.ts` | Modify | split build-unsigned vs sign-submit |
@@ -91,7 +91,7 @@ Status changes write `audit_log`; archive checks `closed_on_chain_at`.
 | Layer | What | Approach |
 |-------|------|----------|
 | Unit | guards, PII filter, status transitions | Vitest |
-| Integration | auth, tenant lifecycle, directory, DB | Vitest + in-memory SQLite |
+| Integration | auth, tenant lifecycle, directory, DB | Vitest + Postgres test schema |
 | Contract | unsigned-tx build + submit path | Devnet/Yaci |
 
 ## Migration / Rollout
@@ -105,4 +105,4 @@ without rewriting. No validator changes. Hybrid on-chain mirror is deferred.
 - [ ] Exact CIP-30 verify API in the installed MeshJS version (confirm
       `signData`/`checkSignature` surface before apply).
 - [ ] Confirm unsigned-tx refactor of `onboard.ts` scope with devnet tests.
-- [ ] Final ORM/driver versions (Drizzle sqlite/pg) and migration tooling.
+- [ ] Resolved: PostgreSQL (node-postgres) via local system PG; `PLATFORM_DB_URL`.

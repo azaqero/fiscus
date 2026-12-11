@@ -38,7 +38,7 @@ Chain strategy: stacked-to-main
 
 ## Phase 1: Foundation (PR1)
 
-- [ ] 1.1 Create `platform/package.json` + deps (drizzle, sqlite/pg, framework, `@fiscus/core`)
+- [ ] 1.1 Create `platform/package.json` + deps (hono, @hono/node-server, pg, `@fiscus/core`)
 - [ ] 1.2 Create `platform/src/db/schema.ts` with all tables
 - [ ] 1.3 Create reversible migrations in `platform/src/db/migrations/`
 - [ ] 1.4 Expose `newDeployment`/status helpers from `core`
@@ -69,6 +69,6 @@ Chain strategy: stacked-to-main
 ## Phase 5: Verification + Docs (PR5)
 
 - [ ] 5.1 Unit: guards, PII, status transitions (Vitest)
-- [ ] 5.2 Integration: auth/lifecycle/directory (in-memory SQLite)
-- [ ] 5.3 Contract: unsigned → submit on devnet
+- [ ] 5.2 Integration: auth/lifecycle/directory (Postgres test schema)
+- [ ] 5.3 Contract: unsigned→submit on devnet
 - [ ] 5.4 ADR-0011 + README hybrid-future note

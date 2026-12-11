@@ -55,6 +55,6 @@ Chain strategy: stacked-to-main
 
 ## Phase 5: Tests + Docs
 
-- [ ] 5.1 Integration: totals vs receipts, export parity, cross-tenant (SQLite)
+- [ ] 5.1 Integration: totals vs receipts, export parity, cross-tenant (Postgres test schema)
 - [ ] 5.2 Contract: lazy fill + refresh against devnet
 - [ ] 5.3 Update README/roles note on reports and cache behavior
