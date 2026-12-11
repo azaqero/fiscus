@@ -1,7 +1,7 @@
 {
   "name": "fiscus-off-chain",
   "version": "0.0.0",
-  "description": "Off-chain GiftCard + contracts-library Settings bindings for fiscus — importable as a library",
+  "description": "Off-chain GiftCard + contracts-library Settings bindings for fiscus \u2014 importable as a library",
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
@@ -23,19 +23,17 @@
     "node": ">=22"
   },
   "scripts": {
-    "bundle-blueprint": "node scripts/bundle-blueprint.mjs",
-    "prebuild": "npm run bundle-blueprint",
     "build": "tsc",
-    "pretypecheck": "npm run bundle-blueprint",
     "typecheck": "tsc --noEmit",
-    "prestart": "npm run bundle-blueprint",
     "start": "tsx src/cli.ts",
-    "pretest": "npm run bundle-blueprint",
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
     "@contracts-library/meshjs": "0.2.0",
+    "@fiscus/core": "file:../core",
+    "@meshsdk/common": "2.0.1",
     "@meshsdk/core": "2.0.1",
+    "@meshsdk/wallet": "2.0.1",
     "dotenv": "^16.4.0"
   },
   "devDependencies": {

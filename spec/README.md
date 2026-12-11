@@ -9,8 +9,8 @@ against: if the code and the spec disagree, one of them is wrong.
 
 ## Conventions
 
-- One document per protocol or feature (e.g. `giftcard.md`). Add new ones next
-  to it and list them below.
+- One document per protocol or feature. Add new ones next to the existing ones
+  and list them below.
 - Each document describes **actors**, **assets**, **validators** (parameters,
   datum, redeemer, and the rules they enforce), **transactions** (inputs,
   outputs, mint), and the **invariants** the protocol must keep.
@@ -21,5 +21,11 @@ against: if the code and the spec disagree, one of them is wrong.
 
 ## Documents
 
-- [`giftcard.md`](giftcard.md): the gift-card example protocol shipped with the
-  generated project. Replace it with your own protocol's spec.
+- [`treasury.md`](treasury.md): the treasury — a contracts-library smart wallet
+  with a 2-of-3 floor, a monthly ADA cap and a recipient allowlist.
+- [`vesting.md`](vesting.md): salary and grant streams on the contracts-library
+  linear vesting validator (cliff modeled by `start_time`).
+- [`receipt.md`](receipt.md): the project's own `disbursement_receipt` minting
+  policy — the on-chain audit trail.
+- [`roles.md`](roles.md): the real-world roles that operate a deployment, their
+  capabilities, separation of duties, and UI visibility per role.

@@ -30,3 +30,6 @@ off-chain/.env
 # OS
 .DS_Store
 Thumbs.db
+
+# Internal notes, personal explanations and scratch docs (never published)
+docs/internal/

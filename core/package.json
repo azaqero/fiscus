@@ -1,0 +1,37 @@
+{
+  "name": "@fiscus/core",
+  "version": "0.0.0",
+  "description": "Shared, browser-safe fiscus logic: chain adapters + role contract",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "bundle-blueprint": "node scripts/bundle-blueprint.mjs",
+    "prebuild": "npm run bundle-blueprint",
+    "build": "tsc",
+    "pretypecheck": "npm run bundle-blueprint",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@contracts-library/meshjs": "0.2.0",
+    "@meshsdk/common": "2.0.1",
+    "@meshsdk/core": "2.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.0.0"
+  }
+}

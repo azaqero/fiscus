@@ -1,0 +1,27 @@
+{
+  "name": "fiscus-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Fiscus local-first dApp: connect a CIP-30 wallet, inspect the tenant treasury, claim vesting and deposit funds.",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "typecheck": "tsc --noEmit",
+    "start": "next start"
+  },
+  "dependencies": {
+    "@contracts-library/meshjs": "0.2.0",
+    "@meshsdk/core": "2.0.1",
+    "@fiscus/core": "file:../core",
+    "next": "16.5.1",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "typescript": "^5.6.0"
+  }
+}

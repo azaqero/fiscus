@@ -1,0 +1,58 @@
+schema: spec-driven
+
+context: |
+  Project: fiscus — Cardano treasury / payroll / vesting protocol (hackathon).
+  Stack: Aiken (Plutus v3) on-chain; TypeScript + MeshJS off-chain (CLI + shared
+  browser-safe module); Next.js 16 + React 19 frontend; Yaci DevKit integration.
+  Architecture: monorepo — on-chain/ validators, off-chain/ CLI + api, frontend/
+  dApp, devnet/ integration, spec/ human specs, deployments/ per-tenant JSON.
+  Testing: Aiken aiken check, Vitest, Next typecheck, Yaci DevKit integration.
+  Style: TypeScript strict; no linter/formatter; conventional commits.
+
+strict_tdd: true
+
+testing:
+  runner: vitest
+  framework: vitest (off-chain), aiken (on-chain)
+  commands:
+    on_chain: "just test-on-chain"
+    off_chain: "just test-off-chain"
+    frontend: "just test-frontend"   # tsc --noEmit (no unit runner)
+    integration: "just test-integration"
+    all: "just test"
+  coverage:
+    available: false
+    command: ""
+  quality:
+    typecheck_off_chain: "npm --prefix off-chain run typecheck"
+    typecheck_frontend: "npm --prefix frontend run typecheck"
+    aiken_check: "just test-on-chain"
+    linter: ""
+    formatter: ""
+
+rules:
+  proposal:
+    - Include rollback plan for risky changes
+    - State which real-world role(s) the change serves
+  specs:
+    - Use Given/When/Then for scenarios
+    - Use RFC 2119 keywords (MUST, SHALL, SHOULD, MAY)
+    - Reference spec/roles.md for role/permission requirements
+  design:
+    - Include sequence diagrams for complex flows
+    - Document architecture decisions with rationale
+  tasks:
+    - Group by phase, use hierarchical numbering
+    - Keep tasks completable in one session
+  apply:
+    guidelines:
+      - Follow existing code patterns (CLI + shared api module)
+      - Keep deployment records as JSON per tenant
+    tdd: true
+    test_command: "just test-off-chain"
+  verify:
+    test_command: "just test"
+    build_command: "just build"
+    coverage_threshold: 0
+  archive:
+    - Warn before merging destructive deltas

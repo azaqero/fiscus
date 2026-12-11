@@ -28,22 +28,75 @@ test-off-chain:
     @echo '{{BOLD + CYAN}}▶ off-chain · testing · MeshJS{{NORMAL}}'
     @just -f off-chain/Justfile test
 
+# --- Frontend (Next.js, local-first) ---
+# `just frontend` runs the local app the judges reproduce (no hosted build).
+frontend:
+    @echo '{{BOLD + CYAN}}▶ frontend · dev server · Next.js{{NORMAL}}'
+    @just -f frontend/Justfile dev
+
+build-frontend:
+    @echo '{{BOLD + CYAN}}▶ frontend · building · Next.js{{NORMAL}}'
+    @just -f frontend/Justfile build
+
+test-frontend:
+    @echo '{{BOLD + CYAN}}▶ frontend · typecheck · Next.js{{NORMAL}}'
+    @just -f frontend/Justfile test
+
 # --- Devnet (Yaci DevKit) ---
 test-integration:
     @echo '{{BOLD + CYAN}}▶ devnet · integration test · Yaci DevKit{{NORMAL}}'
     @just -f devnet/Justfile test
 
+# --- Verify ---
+# Read-only check of a tenant deployment record against the configured provider.
+verify tenant="preprod":
+    @just -f off-chain/Justfile verify {{tenant}}
+
+# --- In-place updates / re-onboard (admin only) ---
+update-allowlist *args:
+    @just -f off-chain/Justfile update-allowlist {{args}}
+
+update-cap *args:
+    @just -f off-chain/Justfile update-cap {{args}}
+
+config-propose *args:
+    @just -f off-chain/Justfile config-propose {{args}}
+
+config-apply *args:
+    @just -f off-chain/Justfile config-apply {{args}}
+
+reonboard *args:
+    @just -f off-chain/Justfile reonboard {{args}}
+
+# --- Demo ---
+# Ephemeral devnet + full scripted flow. No keys, no funds, no preprod.
+# Depends only on the on-chain blueprint and the off-chain build — NOT on the
+# frontend build (the demo can be triggered from the running dev server, and
+# `next build` must not run against a live `next dev`).
+demo: build-on-chain build-off-chain
+    @just -f devnet/Justfile demo
+
+# --- Shared core (@fiscus/core) ---
+build-core:
+    @echo '{{BOLD + CYAN}}▶ core · building · @fiscus/core{{NORMAL}}'
+    @just -f core/Justfile build
+
+test-core:
+    @echo '{{BOLD + CYAN}}▶ core · typecheck · @fiscus/core{{NORMAL}}'
+    @just -f core/Justfile test
+
 # --- Aggregate tasks ---
-build: build-on-chain build-off-chain
+build: build-core build-on-chain build-off-chain build-frontend
     @echo '{{BOLD + GREEN}}✓ Build complete{{NORMAL}}'
 
 # Build the blueprint first (consumers read ../blueprint/plutus.json), then run
 # each component's tests in role order. A fullstack `protocol` component is the
 # blueprint producer, so it builds and tests first.
-test: build-on-chain test-on-chain test-off-chain test-integration
+test: build-core test-core build-on-chain test-on-chain test-off-chain test-integration test-frontend
     @echo '{{BOLD + BLACK + BG_GREEN}}  ✓  All tests passed  {{NORMAL}}'
 
 clean:
+    just -f core/Justfile clean
     just -f on-chain/Justfile clean
     just -f off-chain/Justfile clean
     just -f devnet/Justfile clean

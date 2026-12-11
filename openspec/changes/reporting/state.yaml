@@ -1,0 +1,17 @@
+change: reporting
+created: 2026-12-11
+status: in-progress
+phase: tasks
+artifacts:
+  proposal: done
+  specs: done
+  design: done
+  tasks: done
+  apply: pending
+next: apply
+notes:
+  - hybrid persistence (openspec files + Engram)
+  - depends on Change A (backend/DB/roles) and Change B (auth/role UI)
+  - data: cache-first projection (chain is source of truth; DB cache lazy-fill + forced refresh)
+  - review workload: high (~650-950 lines); chained PRs recommended; stacked-to-main
+  - chain reads via core/ (@fiscus/chain-core) from Change A PR0

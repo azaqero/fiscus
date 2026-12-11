@@ -18,6 +18,8 @@
 # Delete node_modules (or `just clean`) to force a fresh install.
 _install:
     @if [ ! -d node_modules ] || [ package.json -nt node_modules ]; then npm install --no-fund --no-audit --loglevel=error; fi
+    @if [ ! -d ../core/node_modules ]; then (cd ../core && npm install --no-fund --no-audit --loglevel=error); fi
+    @(cd ../core && npm run --silent build)
 
 # Build the importable library into dist/ (JS + type declarations).
 build: _install
@@ -25,6 +27,29 @@ build: _install
 
 test: _install
     @npm run --silent test
+
+# Read-only on-chain verification of a tenant's deployment record (no signing):
+# treasury NFT, Settings, period cap, receipts, vesting streams and tx existence.
+verify tenant="preprod": _install
+    npx tsx src/verify.ts {{tenant}}
+
+# In-place updates (admin only). Pass --signer <mnemonic> when the admin key is
+# not the operator wallet.
+update-allowlist *args: _install
+    npx tsx src/cli.ts update-allowlist {{args}}
+
+update-cap *args: _install
+    npx tsx src/cli.ts update-cap {{args}}
+
+config-propose *args: _install
+    npx tsx src/cli.ts config-propose {{args}}
+
+config-apply *args: _install
+    npx tsx src/cli.ts config-apply {{args}}
+
+# Re-onboard a tenant as a fresh one with the vesting address in the allowlist.
+reonboard *args: _install
+    npx tsx src/cli.ts reonboard {{args}}
 
 # Status: the loaded blueprint, env readiness and the current Settings value.
 dev: _install

@@ -1,0 +1,15 @@
+# Shared @fiscus/core package — browser-safe chain adapters + role contract.
+# Part of fiscus. Consumed by off-chain, frontend and platform.
+
+_install:
+    @if [ ! -d node_modules ] || [ package.json -nt node_modules ]; then npm install --no-fund --no-audit --loglevel=error; fi
+
+build: _install
+    @npm run --silent build
+
+# No unit test runner here yet; typecheck is the gate.
+test: _install
+    @npm run --silent typecheck
+
+clean:
+    @rm -rf node_modules dist

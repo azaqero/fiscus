@@ -1,0 +1,17 @@
+change: wallet-login-role-ui
+created: 2026-12-11
+status: in-progress
+phase: tasks
+artifacts:
+  proposal: done
+  specs: done
+  design: done
+  tasks: done
+  apply: pending
+next: apply
+notes:
+  - hybrid persistence (openspec files + Engram)
+  - depends on Change A backend auth + roles
+  - multi-role consolidation: single role -> dashboard; multiple -> /app consolidated home (union of sections)
+  - roles catalog + capability/UI/report matrices come from @fiscus/core (single source)
+  - review workload: high (~800-1100 lines); chained PRs recommended; stacked-to-main

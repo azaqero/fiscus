@@ -1,0 +1,34 @@
+# Fiscus frontend (Next.js, local-first)
+# Part of fiscus. Runs with its own Next server because the demo runner needs a
+# local Node process; there is no static export and no hosted build.
+#
+# The app reads the tenant deployment record from public/deployments/<tenant>.json
+# (copied from ../deployments). Chain access is configured in the UI at runtime
+# (a provider URL, stored in localStorage) or via NEXT_PUBLIC_* in .env.local.
+
+_install:
+    @if [ ! -d node_modules ] || [ package.json -nt node_modules ]; then npm install --no-fund --no-audit --loglevel=error; fi
+
+# The app imports the shared @fiscus/core package by its built `dist/`.
+_dep:
+    @if [ ! -d ../core/node_modules ]; then (cd ../core && npm install --no-fund --no-audit --loglevel=error); fi
+    @(cd ../core && npm run --silent build)
+
+# Make the tenant deployment records visible to the app.
+_sync-deployments:
+    @mkdir -p public/deployments && cp -f ../deployments/*.json public/deployments/ 2>/dev/null || true
+
+# Local dev server (the judged surface). Open http://localhost:3000.
+dev: _install _dep _sync-deployments
+    npm run dev
+
+# Type-check + production build (server mode; no static export).
+build: _install _dep _sync-deployments
+    npm run build
+
+# Type-check only.
+test: _install _dep _sync-deployments
+    npm run typecheck
+
+clean:
+    @rm -rf node_modules .next public/deployments

@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "tenant": "demo-v2",
+  "network": "preprod",
+  "parameters": {
+    "capLovelace": 50000000,
+    "intervalMs": 300000,
+    "members": [
+      "ae079a89638a25f1898600483bbb18f13d74d7ca0854017e210d19aa",
+      "7946996c4611a092999a185dcbeaa5c2818a07c840e90dffcaf6f0e6",
+      "2e519416e3dcd4f598c268920822c266cbc700bf92a7daa79e451642"
+    ],
+    "threshold": 3,
+    "allowlist": [
+      "addr_test1qqh9r9qku0wdfavccf5fyzpzcfnvh3cqh7f20k48nez3vsj2fdajh6eze9hq3as2afqnux36ncruecz3l26nxwcq7wwswudfpf",
+      "addr_test1qpu5dxtvgcg6py5engv9mjl25hpgrzs8epqwjr0letm0pes50t7rrdk95yw0z08wfax0utk8a2k8ncd888nslzlc5jqsntyfc7",
+      "addr_test1qzhq0x5fvw9ztuvfscqyswamrrcn6axhegy9gqt7yyx3n24344c5lqyht8xp65qfj804ysdzzyl2k8e9lw7y2hzldp4sknav57",
+      "addr_test1wq3dukum8kmu960hemu584wg5mnxwxf3zsege9nkya4ghvg0mmkaq"
+    ],
+    "admin": "ae079a89638a25f1898600483bbb18f13d74d7ca0854017e210d19aa",
+    "auditor": "7946996c4611a092999a185dcbeaa5c2818a07c840e90dffcaf6f0e6",
+    "auditorAddress": "addr_test1qpu5dxtvgcg6py5engv9mjl25hpgrzs8epqwjr0letm0pes50t7rrdk95yw0z08wfax0utk8a2k8ncd888nslzlc5jqsntyfc7",
+    "categories": [
+      "payroll",
+      "grant",
+      "contractor",
+      "recovery",
+      "bonus"
+    ],
+    "applyDelayMs": 0
+  },
+  "scripts": {
+    "settings": {
+      "seed": {
+        "txHash": "fbc5d0c2aff7d231052ef16408c54d715c1e3d54212de970402c5259e8db82a8",
+        "outputIndex": 0
+      },
+      "tokenName": "73657474696e6773",
+      "policyId": "eb7765cc48e776bf8fe8ca1300ffd3ebba33a95065b8ccbfec196d9a"
+    },
+    "wallet": {
+      "seed": {
+        "txHash": "98d40a88fe2fd95e2cc974bdcee154befeee0b59dc6bad07b1772b1c04f5166f",
+        "outputIndex": 1
+      },
+      "tokenName": "6669736375732d64656d6f2d7632",
+      "scriptHash": "4c5076910790dfc83b23732f70b6e0e91987b5e83fe10706c237be68",
+      "address": "addr_test1wpx9qa53q7gdljpmydej7u9kur53npa4aql7zpcxcgmmu6q2gvtay"
+    },
+    "spenders": {
+      "periodLimit": {
+        "scriptHash": "f8a621aae76d2e48d8833b23644f3d38387a394acb6ea5f2bef84b5f",
+        "address": "stake_test17ru2vgd2uakjujxcsvajxez085urs73eft9kaf0jhmuykhc2f9zvt"
+      },
+      "allowlist": {
+        "scriptHash": "6070190c33d1a05ec5de7b5c8b2a32bb80ae742a1fbdf9f03f138074",
+        "address": "stake_test17ps8qxgvx0g6qhk9mea4eze2x2acptn59g0mm70s8ufcqaqwdn56d"
+      }
+    },
+    "receipt": {
+      "policyId": "00dc93e144d3f8a8d2998555696f86c2c357985bda165a107310f52d",
+      "scriptHash": "00dc93e144d3f8a8d2998555696f86c2c357985bda165a107310f52d"
+    }
+  },
+  "completed": [
+    "settings",
+    "wallet",
+    "spenders",
+    "receipt",
+    "done"
+  ],
+  "txs": {
+    "settings": "98d40a88fe2fd95e2cc974bdcee154befeee0b59dc6bad07b1772b1c04f5166f",
+    "wallet": "e58354408345e2fce8ff65a0e8ea7677c8341d1bb3ab5e15efab42b3687e372a"
+  }
+}

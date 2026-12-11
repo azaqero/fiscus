@@ -1,4 +1,8 @@
 # On-chain component (Aiken + contracts-library, beta)
+# Prefer a locally built `aiken` over the aikup musl build, which can crash with
+# "Illegal instruction" on some CPUs. Harmless when ~/.cargo/bin is absent.
+export PATH := env_var("HOME") + "/.cargo/bin:" + env_var("PATH")
+
 # Part of fiscus
 #
 # The Settings validator the gift card reads is not built here: it ships

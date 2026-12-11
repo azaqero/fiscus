@@ -62,6 +62,35 @@ just -f off-chain/Justfile redeem <create-tx-hash>
 
 The library is pre-release and not audited: its behavior and script hashes may change between v0.x versions.
 
+## Shared API (CLI + frontend)
+
+`off-chain/src/api.ts` is the browser-safe API: it holds the reads (treasury UTxO,
+balance, vesting streams, auditor receipts, period-cap usage) and the parts
+builders (deposit, claim + receipt) exactly once. The CLI (`src/operations.ts`)
+and the frontend (`frontend/lib/chain.ts`, which re-exports it) both consume it;
+only the signer/submitter differs (MeshWallet vs CIP-30 BrowserWallet). Admin
+operations that need a secret stay Node-only in `src/operations.ts`.
+
+## Admin operations
+
+```bash
+just verify <tenant>                                   # read-only on-chain report
+just update-allowlist <tenant> <addr1,addr2,...>       # admin UpdatePermissions
+just update-cap <tenant> <ada> <interval-min>          # admin UpdatePermissions
+just config-propose <tenant> --members h1,h2,... --threshold N
+just config-apply <tenant> --members h1,h2,... --threshold N
+just reonboard <tenant> --as <new-tenant>              # fresh treasury, same params
+```
+
+All updates are admin-only; add `--signer <mnemonic>` when the admin key is not
+the operator wallet. `update-allowlist`/`update-cap` swap the delegated spender
+scripts in place. `config-propose`/`config-apply` change the M-of-N floor through
+the Settings contract (respecting `applyDelayMs`). `reonboard` creates a new
+deployment record with the same parameters plus the vesting address in the
+allowlist, then runs onboarding; point `NEXT_PUBLIC_TENANT` at the new tenant.
+The admin, auditor, receipt policy and vesting script are compile-time
+parameters: changing them requires a new deployment (re-onboard).
+
 ## Devnet: Yaci DevKit
 
 The `devnet/` directory runs a local throwaway chain via Yaci DevKit. `just test-integration` spins it up, runs an integration smoke test, and tears it down; `just -f devnet/Justfile dev` starts a persistent devnet that off-chain components connect to automatically (via `.env`).
