@@ -7,6 +7,9 @@ on-chain/plutus.json
 # Generated code (e.g. blueprint bundled into the off-chain library)
 *.generated.ts
 
+# Synced copies generated from deployments/ by the frontend Justfile
+frontend/public/deployments/
+
 # Devnet runtime artifacts
 devnet/logs/
 devnet/.yaci-devnet.log

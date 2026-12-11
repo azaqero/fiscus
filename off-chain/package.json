@@ -1,7 +1,7 @@
 {
   "name": "fiscus-off-chain",
   "version": "0.0.0",
-  "description": "Off-chain GiftCard + contracts-library Settings bindings for fiscus \u2014 importable as a library",
+  "description": "fiscus off-chain: treasury/vesting operations and receipts on Cardano \u2014 importable as a library",
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
