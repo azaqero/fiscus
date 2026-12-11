@@ -9,7 +9,7 @@ export interface OperatorRecord {
 }
 
 export interface RoleRow {
-  tenant_id: string;
+  tenantId: string;
   role: string;
 }
 
@@ -81,7 +81,7 @@ export class AuthService {
       keyHash,
       kind: "user",
       roles: rows.map((r) => r.role) as Role[],
-      activeTenant: rows[0].tenant_id,
+      activeTenant: rows[0].tenantId,
     });
     await this.deps.audit({
       actor: keyHash,

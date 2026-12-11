@@ -1,30 +1,18 @@
-import { randomUUID } from "node:crypto";
-
-import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { upsertEvents, listEvents } from "../src/cache.js";
-import type { Queryable } from "../src/db/client.js";
-import { SCHEMA_SQL } from "../src/db/schema.js";
+import { listEvents, upsertEvents } from "../src/cache.js";
 import { toCsv } from "../src/export.js";
 import { buildReport, canAccessReport } from "../src/reports.js";
+import { setupTestDb, teardownTestDb, type TestDb } from "./helpers.js";
 
-const url =
-  process.env.PLATFORM_TEST_DB_URL ?? "postgres://fiscus:fiscus@localhost:5432/fiscus";
-const schemaName = `test_${randomUUID().replace(/-/g, "").slice(0, 12)}`;
-const client = new pg.Client({ connectionString: url });
-const db = client as unknown as Queryable;
+let ctx: TestDb;
 
 beforeAll(async () => {
-  await client.connect();
-  await client.query(`CREATE SCHEMA ${schemaName}`);
-  await client.query(`SET search_path TO ${schemaName}`);
-  await client.query(SCHEMA_SQL);
+  ctx = await setupTestDb();
 });
 
 afterAll(async () => {
-  await client.query(`DROP SCHEMA IF EXISTS ${schemaName} CASCADE`);
-  await client.end();
+  await teardownTestDb(ctx);
 });
 
 const event = {
@@ -40,13 +28,11 @@ const event = {
 
 describe("chain cache", () => {
   it("upserts idempotently by (tenant, tx, output)", async () => {
-    await upsertEvents(db, "t1", [event]);
-    await upsertEvents(db, "t1", [{ ...event, amount: "250" }]);
-    const { rows } = await client.query(
-      "SELECT amount FROM chain_events WHERE tenant_id = 't1'",
-    );
-    expect(rows).toHaveLength(1);
-    expect(rows[0].amount).toBe("250");
+    await upsertEvents(ctx.db, "t1", [event]);
+    await upsertEvents(ctx.db, "t1", [{ ...event, amount: "250" }]);
+    const events = await listEvents(ctx.db, "t1");
+    expect(events).toHaveLength(1);
+    expect(events[0].amount).toBe("250");
   });
 });
 

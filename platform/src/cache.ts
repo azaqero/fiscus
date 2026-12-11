@@ -1,6 +1,9 @@
 import { randomUUID } from "node:crypto";
 
-import type { Queryable } from "./db/client.js";
+import { eq, sql } from "drizzle-orm";
+
+import type { PlatformDb } from "./db/client.js";
+import { chainEvents } from "./db/schema.js";
 
 export interface ChainEvent {
   txHash: string;
@@ -24,76 +27,78 @@ export interface ChainSource {
  * detected reorg is handled by re-reading and updating in place.
  */
 export async function upsertEvents(
-  db: Queryable,
+  db: PlatformDb,
   tenantId: string,
   events: ChainEvent[],
 ): Promise<void> {
   const now = new Date().toISOString();
   for (const e of events) {
-    await db.query(
-      `INSERT INTO chain_events
-         (id, tenant_id, tx_hash, output_index, kind, address, category, amount, asset_unit, slot, block_time, source, last_synced_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'chain', $12)
-       ON CONFLICT (tenant_id, tx_hash, output_index) DO UPDATE SET
-         kind = EXCLUDED.kind,
-         address = EXCLUDED.address,
-         category = EXCLUDED.category,
-         amount = EXCLUDED.amount,
-         asset_unit = EXCLUDED.asset_unit,
-         slot = EXCLUDED.slot,
-         block_time = EXCLUDED.block_time,
-         last_synced_at = EXCLUDED.last_synced_at`,
-      [
-        randomUUID(),
+    await db
+      .insert(chainEvents)
+      .values({
+        id: randomUUID(),
         tenantId,
-        e.txHash,
-        e.outputIndex,
-        e.kind,
-        e.address ?? null,
-        e.category ?? null,
-        e.amount,
-        e.assetUnit,
-        e.slot ?? null,
-        e.blockTime ?? null,
-        now,
-      ],
-    );
+        txHash: e.txHash,
+        outputIndex: e.outputIndex,
+        kind: e.kind,
+        address: e.address ?? null,
+        category: e.category ?? null,
+        amount: e.amount,
+        assetUnit: e.assetUnit,
+        slot: e.slot ?? null,
+        blockTime: e.blockTime ?? null,
+        source: "chain",
+        lastSyncedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: [chainEvents.tenantId, chainEvents.txHash, chainEvents.outputIndex],
+        set: {
+          kind: e.kind,
+          address: e.address ?? null,
+          category: e.category ?? null,
+          amount: e.amount,
+          assetUnit: e.assetUnit,
+          slot: e.slot ?? null,
+          blockTime: e.blockTime ?? null,
+          lastSyncedAt: now,
+        },
+      });
   }
 }
 
-export async function listEvents(db: Queryable, tenantId: string): Promise<ChainEvent[]> {
-  const { rows } = await db.query(
-    "SELECT tx_hash, output_index, kind, address, category, amount, asset_unit, slot, block_time FROM chain_events WHERE tenant_id = $1 ORDER BY slot NULLS LAST, tx_hash",
-    [tenantId],
-  );
+export async function listEvents(db: PlatformDb, tenantId: string): Promise<ChainEvent[]> {
+  const rows = await db
+    .select()
+    .from(chainEvents)
+    .where(eq(chainEvents.tenantId, tenantId))
+    .orderBy(chainEvents.slot);
   return rows.map((r) => ({
-    txHash: r.tx_hash as string,
-    outputIndex: r.output_index as number,
-    kind: r.kind as string,
-    address: (r.address as string | null) ?? null,
-    category: (r.category as string | null) ?? null,
-    amount: r.amount as string,
-    assetUnit: r.asset_unit as string,
-    slot: (r.slot as number | null) ?? null,
-    blockTime: r.block_time ? String(r.block_time) : null,
+    txHash: r.txHash,
+    outputIndex: r.outputIndex,
+    kind: r.kind,
+    address: r.address,
+    category: r.category,
+    amount: r.amount,
+    assetUnit: r.assetUnit,
+    slot: r.slot,
+    blockTime: r.blockTime,
   }));
 }
 
 export async function asOf(
-  db: Queryable,
+  db: PlatformDb,
   tenantId: string,
 ): Promise<{ slot: number | null; syncedAt: string | null }> {
-  const { rows } = await db.query(
-    "SELECT MAX(slot) AS slot, MAX(last_synced_at) AS synced_at FROM chain_events WHERE tenant_id = $1",
-    [tenantId],
+  const result = await db.execute(
+    sql`select max(slot) as slot, max(last_synced_at) as synced_at from chain_events where tenant_id = ${tenantId}`,
   );
-  const row = rows[0] as { slot: number | null; synced_at: string | null } | undefined;
-  return { slot: row?.slot ?? null, syncedAt: row?.synced_at ? String(row.synced_at) : null };
+  const row = (result.rows[0] ?? {}) as { slot: number | null; synced_at: string | null };
+  return { slot: row.slot ?? null, syncedAt: row.synced_at ?? null };
 }
 
 /** Refresh the cache for a tenant from a chain source. */
 export async function refreshFromSource(
-  db: Queryable,
+  db: PlatformDb,
   tenantId: string,
   source: ChainSource,
 ): Promise<number> {

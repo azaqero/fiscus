@@ -1,165 +1,148 @@
-// Platform database schema (PostgreSQL). Idempotent DDL applied on startup.
-// App generates UUIDs; timestamps are TIMESTAMPTZ.
+// PostgreSQL schema (Drizzle ORM). Source of truth for typed queries and for
+// drizzle-kit migrations (src/db/migrations). Timestamps are stored as ISO
+// strings to keep the app layer string-based.
 
-export const SCHEMA_SQL = `
-CREATE TABLE IF NOT EXISTS operators (
-  id TEXT PRIMARY KEY,
-  wallet_key_hash TEXT NOT NULL UNIQUE,
-  role TEXT NOT NULL,
-  active BOOLEAN NOT NULL DEFAULT TRUE,
-  created_at TIMESTAMPTZ NOT NULL
+import {
+  boolean,
+  index,
+  integer,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
+
+const ts = (name: string) => timestamp(name, { withTimezone: true, mode: "string" });
+
+export const operators = pgTable("operators", {
+  id: text("id").primaryKey(),
+  walletKeyHash: text("wallet_key_hash").notNull().unique(),
+  role: text("role").notNull(),
+  active: boolean("active").notNull().default(true),
+  createdAt: ts("created_at").notNull(),
+});
+
+export const tenants = pgTable("tenants", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull().unique(),
+  network: text("network").notNull(),
+  ownerKeyHash: text("owner_key_hash").notNull(),
+  status: text("status").notNull().default("active"),
+  deploymentPath: text("deployment_path"),
+  createdAt: ts("created_at").notNull(),
+  statusActor: text("status_actor"),
+  statusAt: ts("status_at"),
+  closedOnChainAt: ts("closed_on_chain_at"),
+});
+
+export const roleAssignments = pgTable(
+  "role_assignments",
+  {
+    id: text("id").primaryKey(),
+    tenantId: text("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    subjectKeyHash: text("subject_key_hash").notNull(),
+    role: text("role").notNull(),
+    grantedBy: text("granted_by").notNull(),
+    grantedAt: ts("granted_at").notNull(),
+  },
+  (t) => [
+    uniqueIndex("role_assignments_tenant_subject_role").on(t.tenantId, t.subjectKeyHash, t.role),
+    index("idx_role_assignments_subject").on(t.tenantId, t.subjectKeyHash),
+  ],
 );
 
-CREATE TABLE IF NOT EXISTS tenants (
-  id TEXT PRIMARY KEY,
-  name TEXT NOT NULL UNIQUE,
-  network TEXT NOT NULL,
-  owner_key_hash TEXT NOT NULL,
-  status TEXT NOT NULL DEFAULT 'active',
-  deployment_path TEXT,
-  created_at TIMESTAMPTZ NOT NULL,
-  status_actor TEXT,
-  status_at TIMESTAMPTZ,
-  closed_on_chain_at TIMESTAMPTZ
+export const auditLog = pgTable(
+  "audit_log",
+  {
+    id: text("id").primaryKey(),
+    tenantId: text("tenant_id"),
+    actor: text("actor").notNull(),
+    action: text("action").notNull(),
+    target: text("target"),
+    metaJson: text("meta_json"),
+    at: ts("at").notNull(),
+  },
+  (t) => [index("idx_audit_log_tenant").on(t.tenantId, t.at)],
 );
 
-CREATE TABLE IF NOT EXISTS role_assignments (
-  id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
-  subject_key_hash TEXT NOT NULL,
-  role TEXT NOT NULL,
-  granted_by TEXT NOT NULL,
-  granted_at TIMESTAMPTZ NOT NULL,
-  UNIQUE (tenant_id, subject_key_hash, role)
+export const directoryPeople = pgTable(
+  "directory_people",
+  {
+    id: text("id").primaryKey(),
+    tenantId: text("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    displayName: text("display_name").notNull(),
+    email: text("email"),
+    entity: text("entity"),
+    department: text("department"),
+    roleHint: text("role_hint"),
+    createdBy: text("created_by"),
+    updatedAt: ts("updated_at").notNull(),
+  },
+  (t) => [index("idx_directory_people_tenant").on(t.tenantId)],
 );
 
-CREATE TABLE IF NOT EXISTS audit_log (
-  id TEXT PRIMARY KEY,
-  tenant_id TEXT,
-  actor TEXT NOT NULL,
-  action TEXT NOT NULL,
-  target TEXT,
-  meta_json TEXT,
-  at TIMESTAMPTZ NOT NULL
+export const directoryAddresses = pgTable(
+  "directory_addresses",
+  {
+    id: text("id").primaryKey(),
+    tenantId: text("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    personId: text("person_id")
+      .notNull()
+      .references(() => directoryPeople.id, { onDelete: "cascade" }),
+    address: text("address").notNull(),
+    network: text("network"),
+    label: text("label"),
+  },
+  (t) => [uniqueIndex("directory_addresses_tenant_address").on(t.tenantId, t.address)],
 );
 
-CREATE TABLE IF NOT EXISTS directory_people (
-  id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
-  display_name TEXT NOT NULL,
-  email TEXT,
-  entity TEXT,
-  department TEXT,
-  role_hint TEXT,
-  created_by TEXT,
-  updated_at TIMESTAMPTZ NOT NULL
+export const chainEvents = pgTable(
+  "chain_events",
+  {
+    id: text("id").primaryKey(),
+    tenantId: text("tenant_id").notNull(),
+    txHash: text("tx_hash").notNull(),
+    outputIndex: integer("output_index").notNull(),
+    kind: text("kind").notNull(),
+    address: text("address"),
+    category: text("category"),
+    amount: text("amount").notNull(),
+    assetUnit: text("asset_unit").notNull(),
+    slot: integer("slot"),
+    blockTime: ts("block_time"),
+    source: text("source").notNull().default("chain"),
+    lastSyncedAt: ts("last_synced_at").notNull(),
+  },
+  (t) => [
+    uniqueIndex("chain_events_tenant_tx_out").on(t.tenantId, t.txHash, t.outputIndex),
+    index("idx_chain_events_tenant").on(t.tenantId, t.slot),
+  ],
 );
 
-CREATE TABLE IF NOT EXISTS directory_addresses (
-  id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
-  person_id TEXT NOT NULL REFERENCES directory_people(id) ON DELETE CASCADE,
-  address TEXT NOT NULL,
-  network TEXT,
-  label TEXT,
-  UNIQUE (tenant_id, address)
+export const cacheState = pgTable(
+  "cache_state",
+  {
+    tenantId: text("tenant_id").notNull(),
+    key: text("key").notNull(),
+    valueJson: text("value_json"),
+    slot: integer("slot"),
+    lastSyncedAt: ts("last_synced_at").notNull(),
+    ttlMs: integer("ttl_ms"),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.key] })],
 );
 
-CREATE INDEX IF NOT EXISTS idx_role_assignments_subject
-  ON role_assignments (tenant_id, subject_key_hash);
-CREATE INDEX IF NOT EXISTS idx_directory_people_tenant
-  ON directory_people (tenant_id);
-CREATE INDEX IF NOT EXISTS idx_audit_log_tenant
-  ON audit_log (tenant_id, at);
-
-CREATE TABLE IF NOT EXISTS chain_events (
-  id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
-  tx_hash TEXT NOT NULL,
-  output_index INTEGER NOT NULL,
-  kind TEXT NOT NULL,
-  address TEXT,
-  category TEXT,
-  amount TEXT NOT NULL,
-  asset_unit TEXT NOT NULL,
-  slot INTEGER,
-  block_time TIMESTAMPTZ,
-  source TEXT NOT NULL DEFAULT 'chain',
-  last_synced_at TIMESTAMPTZ NOT NULL,
-  UNIQUE (tenant_id, tx_hash, output_index)
-);
-
-CREATE TABLE IF NOT EXISTS cache_state (
-  tenant_id TEXT NOT NULL,
-  key TEXT NOT NULL,
-  value_json TEXT,
-  slot INTEGER,
-  last_synced_at TIMESTAMPTZ NOT NULL,
-  ttl_ms INTEGER,
-  PRIMARY KEY (tenant_id, key)
-);
-
-CREATE INDEX IF NOT EXISTS idx_chain_events_tenant
-  ON chain_events (tenant_id, slot);
-`;
-
-export interface OperatorRow {
-  id: string;
-  wallet_key_hash: string;
-  role: string;
-  active: boolean;
-  created_at: string | Date;
-}
-
-export interface TenantRow {
-  id: string;
-  name: string;
-  network: string;
-  owner_key_hash: string;
-  status: "active" | "suspended" | "archived";
-  deployment_path: string | null;
-  created_at: string | Date;
-  status_actor: string | null;
-  status_at: string | Date | null;
-  closed_on_chain_at: string | Date | null;
-}
-
-export interface RoleAssignmentRow {
-  id: string;
-  tenant_id: string;
-  subject_key_hash: string;
-  role: string;
-  granted_by: string;
-  granted_at: string | Date;
-}
-
-export interface AuditLogRow {
-  id: string;
-  tenant_id: string | null;
-  actor: string;
-  action: string;
-  target: string | null;
-  meta_json: string | null;
-  at: string | Date;
-}
-
-export interface DirectoryPersonRow {
-  id: string;
-  tenant_id: string;
-  display_name: string;
-  email: string | null;
-  entity: string | null;
-  department: string | null;
-  role_hint: string | null;
-  created_by: string | null;
-  updated_at: string | Date;
-}
-
-export interface DirectoryAddressRow {
-  id: string;
-  tenant_id: string;
-  person_id: string;
-  address: string;
-  network: string | null;
-  label: string | null;
-}
+export type OperatorRow = typeof operators.$inferSelect;
+export type TenantRow = typeof tenants.$inferSelect;
+export type RoleAssignmentRow = typeof roleAssignments.$inferSelect;
+export type AuditLogRow = typeof auditLog.$inferSelect;
+export type DirectoryPersonRow = typeof directoryPeople.$inferSelect;
+export type DirectoryAddressRow = typeof directoryAddresses.$inferSelect;
+export type ChainEventRow = typeof chainEvents.$inferSelect;

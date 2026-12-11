@@ -1,8 +1,15 @@
 import { randomUUID } from "node:crypto";
 
 import type { Role } from "@fiscus/core";
+import { and, eq, ilike } from "drizzle-orm";
 
-import type { Queryable } from "./db/client.js";
+import type { PlatformDb } from "./db/client.js";
+import {
+  directoryAddresses,
+  directoryPeople,
+  type DirectoryAddressRow,
+  type DirectoryPersonRow,
+} from "./db/schema.js";
 import { writeAudit } from "./repo.js";
 
 export class DirectoryError extends Error {
@@ -58,37 +65,24 @@ export function serializePerson(person: DirectoryPerson, roles: Role[]): Directo
   return view;
 }
 
-interface PersonRow {
-  id: string;
-  tenant_id: string;
-  display_name: string;
-  email: string | null;
-  entity: string | null;
-  department: string | null;
-  role_hint: string | null;
-}
-
-interface AddressRow {
-  id: string;
-  person_id: string;
-  address: string;
-  network: string | null;
-  label: string | null;
-}
-
-function toPerson(row: PersonRow, addresses: AddressRow[]): DirectoryPerson {
+function toPerson(row: DirectoryPersonRow, addresses: DirectoryAddressRow[]): DirectoryPerson {
   return {
     id: row.id,
-    tenantId: row.tenant_id,
-    displayName: row.display_name,
+    tenantId: row.tenantId,
+    displayName: row.displayName,
     email: row.email,
     entity: row.entity,
     department: row.department,
-    roleHint: row.role_hint,
+    roleHint: row.roleHint,
     addresses: addresses
-      .filter((a) => a.person_id === row.id)
+      .filter((a) => a.personId === row.id)
       .map((a) => ({ id: a.id, address: a.address, network: a.network, label: a.label })),
   };
+}
+
+function isUniqueViolation(error: unknown): boolean {
+  const e = error as { code?: string; cause?: { code?: string } };
+  return e?.code === "23505" || e?.cause?.code === "23505";
 }
 
 export interface CreatePersonInput {
@@ -103,38 +97,34 @@ export interface CreatePersonInput {
 }
 
 export async function createPerson(
-  db: Queryable,
+  db: PlatformDb,
   input: CreatePersonInput,
 ): Promise<DirectoryPerson> {
   const id = randomUUID();
   const now = new Date().toISOString();
-  await db.query(
-    `INSERT INTO directory_people
-       (id, tenant_id, display_name, email, entity, department, role_hint, created_by, updated_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-    [
-      id,
-      input.tenantId,
-      input.displayName,
-      input.email ?? null,
-      input.entity ?? null,
-      input.department ?? null,
-      input.roleHint ?? null,
-      input.actor,
-      now,
-    ],
-  );
+  await db.insert(directoryPeople).values({
+    id,
+    tenantId: input.tenantId,
+    displayName: input.displayName,
+    email: input.email ?? null,
+    entity: input.entity ?? null,
+    department: input.department ?? null,
+    roleHint: input.roleHint ?? null,
+    createdBy: input.actor,
+    updatedAt: now,
+  });
   for (const a of input.addresses ?? []) {
     try {
-      await db.query(
-        `INSERT INTO directory_addresses (id, tenant_id, person_id, address, network, label)
-         VALUES ($1, $2, $3, $4, $5, $6)`,
-        [randomUUID(), input.tenantId, id, a.address, a.network ?? null, a.label ?? null],
-      );
+      await db.insert(directoryAddresses).values({
+        id: randomUUID(),
+        tenantId: input.tenantId,
+        personId: id,
+        address: a.address,
+        network: a.network ?? null,
+        label: a.label ?? null,
+      });
     } catch (error) {
-      if ((error as { code?: string }).code === "23505") {
-        throw new DirectoryError("address_already_registered", 409);
-      }
+      if (isUniqueViolation(error)) throw new DirectoryError("address_already_registered", 409);
       throw error;
     }
   }
@@ -145,45 +135,45 @@ export async function createPerson(
 }
 
 export async function getPerson(
-  db: Queryable,
+  db: PlatformDb,
   tenantId: string,
   id: string,
 ): Promise<DirectoryPerson | null> {
-  const { rows } = await db.query(
-    "SELECT * FROM directory_people WHERE tenant_id = $1 AND id = $2",
-    [tenantId, id],
-  );
-  const row = rows[0] as unknown as PersonRow | undefined;
+  const [row] = await db
+    .select()
+    .from(directoryPeople)
+    .where(and(eq(directoryPeople.tenantId, tenantId), eq(directoryPeople.id, id)))
+    .limit(1);
   if (!row) return null;
-  const { rows: addrRows } = await db.query(
-    "SELECT id, person_id, address, network, label FROM directory_addresses WHERE tenant_id = $1 AND person_id = $2",
-    [tenantId, id],
-  );
-  return toPerson(row, addrRows as unknown as AddressRow[]);
+  const addresses = await db
+    .select()
+    .from(directoryAddresses)
+    .where(and(eq(directoryAddresses.tenantId, tenantId), eq(directoryAddresses.personId, id)));
+  return toPerson(row, addresses);
 }
 
 export async function listPeople(
-  db: Queryable,
+  db: PlatformDb,
   tenantId: string,
   search?: string,
 ): Promise<DirectoryPerson[]> {
-  const { rows } = await db.query(
-    search
-      ? "SELECT * FROM directory_people WHERE tenant_id = $1 AND display_name ILIKE $2 ORDER BY display_name"
-      : "SELECT * FROM directory_people WHERE tenant_id = $1 ORDER BY display_name",
-    search ? [tenantId, `%${search}%`] : [tenantId],
-  );
-  const people = rows as unknown as PersonRow[];
-  const { rows: addrRows } = await db.query(
-    "SELECT id, person_id, address, network, label FROM directory_addresses WHERE tenant_id = $1",
-    [tenantId],
-  );
-  const addresses = addrRows as unknown as AddressRow[];
+  const where = search
+    ? and(eq(directoryPeople.tenantId, tenantId), ilike(directoryPeople.displayName, `%${search}%`))
+    : eq(directoryPeople.tenantId, tenantId);
+  const people = await db
+    .select()
+    .from(directoryPeople)
+    .where(where)
+    .orderBy(directoryPeople.displayName);
+  const addresses = await db
+    .select()
+    .from(directoryAddresses)
+    .where(eq(directoryAddresses.tenantId, tenantId));
   return people.map((p) => toPerson(p, addresses));
 }
 
 export async function addAddress(
-  db: Queryable,
+  db: PlatformDb,
   input: {
     tenantId: string;
     personId: string;
@@ -196,15 +186,16 @@ export async function addAddress(
   const person = await getPerson(db, input.tenantId, input.personId);
   if (!person) throw new DirectoryError("not_found", 404);
   try {
-    await db.query(
-      `INSERT INTO directory_addresses (id, tenant_id, person_id, address, network, label)
-       VALUES ($1, $2, $3, $4, $5, $6)`,
-      [randomUUID(), input.tenantId, input.personId, input.address, input.network ?? null, input.label ?? null],
-    );
+    await db.insert(directoryAddresses).values({
+      id: randomUUID(),
+      tenantId: input.tenantId,
+      personId: input.personId,
+      address: input.address,
+      network: input.network ?? null,
+      label: input.label ?? null,
+    });
   } catch (error) {
-    if ((error as { code?: string }).code === "23505") {
-      throw new DirectoryError("address_already_registered", 409);
-    }
+    if (isUniqueViolation(error)) throw new DirectoryError("address_already_registered", 409);
     throw error;
   }
   await writeAudit(db, { tenantId: input.tenantId, actor: input.actor, action: "directory.add_address", target: input.personId });
@@ -214,17 +205,26 @@ export async function addAddress(
 }
 
 export async function resolveAddress(
-  db: Queryable,
+  db: PlatformDb,
   tenantId: string,
   address: string,
 ): Promise<{ personId: string; displayName: string } | null> {
-  const { rows } = await db.query(
-    `SELECT p.id AS person_id, p.display_name
-       FROM directory_addresses a
-       JOIN directory_people p ON p.id = a.person_id AND p.tenant_id = a.tenant_id
-      WHERE a.tenant_id = $1 AND a.address = $2`,
-    [tenantId, address],
-  );
-  const row = rows[0] as { person_id: string; display_name: string } | undefined;
-  return row ? { personId: row.person_id, displayName: row.display_name } : null;
+  const [row] = await db
+    .select({
+      personId: directoryAddresses.personId,
+      displayName: directoryPeople.displayName,
+    })
+    .from(directoryAddresses)
+    .innerJoin(
+      directoryPeople,
+      and(
+        eq(directoryPeople.id, directoryAddresses.personId),
+        eq(directoryPeople.tenantId, directoryAddresses.tenantId),
+      ),
+    )
+    .where(
+      and(eq(directoryAddresses.tenantId, tenantId), eq(directoryAddresses.address, address)),
+    )
+    .limit(1);
+  return row ?? null;
 }

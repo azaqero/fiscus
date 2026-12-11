@@ -1,36 +1,44 @@
 import { randomUUID } from "node:crypto";
 
-import type { Queryable } from "./db/client.js";
+import { eq } from "drizzle-orm";
+
+import type { PlatformDb } from "./db/client.js";
+import { auditLog, operators, roleAssignments } from "./db/schema.js";
 
 export interface OperatorRecord {
   id: string;
-  wallet_key_hash: string;
+  walletKeyHash: string;
   role: string;
   active: boolean;
 }
 
 export interface RoleRow {
-  tenant_id: string;
+  tenantId: string;
   role: string;
 }
 
 export async function findOperator(
-  db: Queryable,
+  db: PlatformDb,
   keyHash: string,
 ): Promise<OperatorRecord | null> {
-  const { rows } = await db.query(
-    "SELECT id, wallet_key_hash, role, active FROM operators WHERE wallet_key_hash = $1",
-    [keyHash],
-  );
-  return (rows[0] as unknown as OperatorRecord) ?? null;
+  const rows = await db
+    .select({
+      id: operators.id,
+      walletKeyHash: operators.walletKeyHash,
+      role: operators.role,
+      active: operators.active,
+    })
+    .from(operators)
+    .where(eq(operators.walletKeyHash, keyHash))
+    .limit(1);
+  return rows[0] ?? null;
 }
 
-export async function rolesForKey(db: Queryable, keyHash: string): Promise<RoleRow[]> {
-  const { rows } = await db.query(
-    "SELECT tenant_id, role FROM role_assignments WHERE subject_key_hash = $1",
-    [keyHash],
-  );
-  return rows as unknown as RoleRow[];
+export async function rolesForKey(db: PlatformDb, keyHash: string): Promise<RoleRow[]> {
+  return db
+    .select({ tenantId: roleAssignments.tenantId, role: roleAssignments.role })
+    .from(roleAssignments)
+    .where(eq(roleAssignments.subjectKeyHash, keyHash));
 }
 
 export interface AuditEntry {
@@ -41,17 +49,14 @@ export interface AuditEntry {
   meta?: unknown;
 }
 
-export async function writeAudit(db: Queryable, entry: AuditEntry): Promise<void> {
-  await db.query(
-    "INSERT INTO audit_log (id, tenant_id, actor, action, target, meta_json, at) VALUES ($1, $2, $3, $4, $5, $6, $7)",
-    [
-      randomUUID(),
-      entry.tenantId ?? null,
-      entry.actor,
-      entry.action,
-      entry.target ?? null,
-      entry.meta == null ? null : JSON.stringify(entry.meta),
-      new Date().toISOString(),
-    ],
-  );
+export async function writeAudit(db: PlatformDb, entry: AuditEntry): Promise<void> {
+  await db.insert(auditLog).values({
+    id: randomUUID(),
+    tenantId: entry.tenantId ?? null,
+    actor: entry.actor,
+    action: entry.action,
+    target: entry.target ?? null,
+    metaJson: entry.meta == null ? null : JSON.stringify(entry.meta),
+    at: new Date().toISOString(),
+  });
 }

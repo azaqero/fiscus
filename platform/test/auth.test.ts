@@ -17,7 +17,7 @@ function buildDeps(overrides: {
   verify?: (m: string, s: { key: string; signature: string }, a?: string) => Promise<boolean>;
   resolveKeyHash?: (address: string) => string;
   lookupOperator?: (k: string) => Promise<{ active: boolean; role: string } | null>;
-  lookupRoles?: (k: string) => Promise<{ tenant_id: string; role: string }[]>;
+  lookupRoles?: (k: string) => Promise<{ tenantId: string; role: string }[]>;
   audit?: (e: { actor: string; action: string }) => Promise<void>;
   operatorAllowlist?: string[];
 } = {}) {
@@ -74,8 +74,8 @@ describe("AuthService", () => {
   it("logs in a tenant user with their roles", async () => {
     const { svc } = makeService({
       lookupRoles: async () => [
-        { tenant_id: "t1", role: "owner" },
-        { tenant_id: "t1", role: "treasurer" },
+        { tenantId: "t1", role: "owner" },
+        { tenantId: "t1", role: "treasurer" },
       ],
     });
     const { nonce } = svc.issueChallenge();

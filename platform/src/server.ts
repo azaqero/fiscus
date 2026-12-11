@@ -1,3 +1,5 @@
+import { fileURLToPath } from "node:url";
+
 import { paymentKeyHashOf, verifyWalletSignature } from "@fiscus/core";
 import { serve } from "@hono/node-server";
 import { Hono } from "hono";
@@ -7,22 +9,9 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { createNonceStore } from "./auth/nonce.js";
 import { AuthError, AuthService } from "./auth/service.js";
 import { createSessionStore } from "./auth/session.js";
-import {
-  asOf,
-  type ChainSource,
-  listEvents,
-  refreshFromSource,
-} from "./cache.js";
+import { asOf, type ChainSource, listEvents, refreshFromSource } from "./cache.js";
 import { loadConfig } from "./config.js";
-import { applySchema, createPool } from "./db/client.js";
-import { toCsv } from "./export.js";
-import {
-  allowedReports,
-  buildReport,
-  canAccessReport,
-  REPORT_TYPES,
-  type ReportType,
-} from "./reports.js";
+import { applyMigrations, createDb, createPool } from "./db/client.js";
 import {
   addAddress,
   createPerson,
@@ -31,8 +20,16 @@ import {
   resolveAddress,
   serializePerson,
 } from "./directory.js";
+import { toCsv } from "./export.js";
 import { requireCapability } from "./rbac.js";
 import { findOperator, rolesForKey, writeAudit } from "./repo.js";
+import {
+  allowedReports,
+  buildReport,
+  canAccessReport,
+  REPORT_TYPES,
+  type ReportType,
+} from "./reports.js";
 import {
   archiveTenant,
   createTenant,
@@ -45,14 +42,16 @@ import {
 
 const config = loadConfig();
 const pool = createPool(config.dbUrl);
+const db = createDb(pool);
+const MIGRATIONS_DIR = fileURLToPath(new URL("./db/migrations", import.meta.url));
 
 const auth = new AuthService(
   {
     verify: verifyWalletSignature,
     resolveKeyHash: paymentKeyHashOf,
-    lookupOperator: (k) => findOperator(pool, k),
-    lookupRoles: (k) => rolesForKey(pool, k),
-    audit: (e) => writeAudit(pool, e),
+    lookupOperator: (k) => findOperator(db, k),
+    lookupRoles: (k) => rolesForKey(db, k),
+    audit: (e) => writeAudit(db, e),
     operatorAllowlist: config.operatorAllowlist,
   },
   { nonces: createNonceStore(), sessions: createSessionStore() },
@@ -74,7 +73,10 @@ function sessionOf(c: Parameters<typeof getCookie>[0]) {
   return token ? auth.session(token) : null;
 }
 
-function require(c: Parameters<typeof getCookie>[0], capability: Parameters<typeof requireCapability>[1]) {
+function require(
+  c: Parameters<typeof getCookie>[0],
+  capability: Parameters<typeof requireCapability>[1],
+) {
   const session = sessionOf(c);
   if (!session) return { error: true as const, status: 401 as const };
   if (!requireCapability(session.roles, capability)) return { error: true as const, status: 403 as const };
@@ -82,7 +84,9 @@ function require(c: Parameters<typeof getCookie>[0], capability: Parameters<type
 }
 
 function handle(error: unknown) {
-  if (error instanceof TenantError) return { error: error.message, status: error.status };
+  if (error instanceof TenantError || error instanceof DirectoryError) {
+    return { error: error.message, status: error.status };
+  }
   throw error;
 }
 
@@ -146,7 +150,7 @@ app.post("/tenants", async (c) => {
   if (guard.error) return c.json({ error: "unauthorized" }, guard.status);
   const body = await c.req.json<{ name: string; network: string; ownerKeyHash: string }>();
   try {
-    const tenant = await createTenant(pool, { ...body, actor: guard.session.keyHash });
+    const tenant = await createTenant(db, { ...body, actor: guard.session.keyHash });
     return c.json(tenant, 201);
   } catch (error) {
     const h = handle(error);
@@ -158,7 +162,7 @@ app.get("/tenants", async (c) => {
   const session = sessionOf(c);
   if (!session) return c.json({ error: "unauthorized" }, 401);
   if (session.kind !== "operator") return c.json({ error: "forbidden" }, 403);
-  return c.json(await listTenants(pool));
+  return c.json(await listTenants(db));
 });
 
 app.get("/tenants/:id", async (c) => {
@@ -168,7 +172,7 @@ app.get("/tenants/:id", async (c) => {
   if (session.kind !== "operator" && session.activeTenant !== id) {
     return c.json({ error: "forbidden" }, 403);
   }
-  const tenant = await getTenant(pool, id);
+  const tenant = await getTenant(db, id);
   return tenant ? c.json(tenant) : c.json({ error: "not_found" }, 404);
 });
 
@@ -177,7 +181,7 @@ app.patch("/tenants/:id", async (c) => {
   if (guard.error) return c.json({ error: "unauthorized" }, guard.status);
   const body = await c.req.json<{ name: string }>();
   try {
-    const tenant = await updateTenantName(pool, {
+    const tenant = await updateTenantName(db, {
       id: c.req.param("id"),
       name: body.name,
       actor: guard.session.keyHash,
@@ -193,7 +197,7 @@ app.post("/tenants/:id/suspend", async (c) => {
   const guard = require(c, "tenant:suspend");
   if (guard.error) return c.json({ error: "unauthorized" }, guard.status);
   try {
-    return c.json(await suspendTenant(pool, { id: c.req.param("id"), actor: guard.session.keyHash }));
+    return c.json(await suspendTenant(db, { id: c.req.param("id"), actor: guard.session.keyHash }));
   } catch (error) {
     const h = handle(error);
     return c.json({ error: h.error }, h.status);
@@ -204,7 +208,7 @@ app.post("/tenants/:id/archive", async (c) => {
   const guard = require(c, "tenant:archive");
   if (guard.error) return c.json({ error: "unauthorized" }, guard.status);
   try {
-    return c.json(await archiveTenant(pool, { id: c.req.param("id"), actor: guard.session.keyHash }));
+    return c.json(await archiveTenant(db, { id: c.req.param("id"), actor: guard.session.keyHash }));
   } catch (error) {
     const h = handle(error);
     return c.json({ error: h.error }, h.status);
@@ -218,7 +222,7 @@ app.get("/tenants/:id/directory", async (c) => {
   const id = c.req.param("id");
   if (!session) return c.json({ error: "unauthorized" }, 401);
   if (session.activeTenant !== id) return c.json({ error: "forbidden" }, 403);
-  const people = await listPeople(pool, id, c.req.query("q"));
+  const people = await listPeople(db, id, c.req.query("q"));
   return c.json(people.map((p) => serializePerson(p, session.roles)));
 });
 
@@ -228,7 +232,7 @@ app.get("/tenants/:id/directory/resolve", async (c) => {
   if (!session) return c.json({ error: "unauthorized" }, 401);
   if (session.activeTenant !== id) return c.json({ error: "forbidden" }, 403);
   const address = c.req.query("address") ?? "";
-  return c.json(await resolveAddress(pool, id, address));
+  return c.json(await resolveAddress(db, id, address));
 });
 
 app.post("/tenants/:id/directory", async (c) => {
@@ -245,15 +249,15 @@ app.post("/tenants/:id/directory", async (c) => {
     addresses?: { address: string; network?: string; label?: string }[];
   }>();
   try {
-    const person = await createPerson(pool, {
+    const person = await createPerson(db, {
       tenantId: id,
       actor: guard.session.keyHash,
       ...body,
     });
     return c.json(serializePerson(person, guard.session.roles), 201);
   } catch (error) {
-    if (error instanceof DirectoryError) return c.json({ error: error.message }, error.status);
-    throw error;
+    const h = handle(error);
+    return c.json({ error: h.error }, h.status);
   }
 });
 
@@ -264,7 +268,7 @@ app.post("/tenants/:id/directory/:personId/addresses", async (c) => {
   if (guard.session.activeTenant !== id) return c.json({ error: "forbidden" }, 403);
   const body = await c.req.json<{ address: string; network?: string; label?: string }>();
   try {
-    const person = await addAddress(pool, {
+    const person = await addAddress(db, {
       tenantId: id,
       personId: c.req.param("personId"),
       address: body.address,
@@ -274,8 +278,8 @@ app.post("/tenants/:id/directory/:personId/addresses", async (c) => {
     });
     return c.json(serializePerson(person, guard.session.roles), 201);
   } catch (error) {
-    if (error instanceof DirectoryError) return c.json({ error: error.message }, error.status);
-    throw error;
+    const h = handle(error);
+    return c.json({ error: h.error }, h.status);
   }
 });
 
@@ -308,7 +312,7 @@ app.get("/tenants/:id/reports/:type", async (c) => {
   if (!isReportType(type) || !canAccessReport(session.roles, type)) {
     return c.json({ error: "forbidden" }, 403);
   }
-  const report = buildReport(type, await listEvents(pool, id), await asOf(pool, id));
+  const report = buildReport(type, await listEvents(db, id), await asOf(db, id));
   return c.json(report);
 });
 
@@ -321,7 +325,7 @@ app.get("/tenants/:id/reports/:type/export", async (c) => {
   if (!isReportType(type) || !canAccessReport(session.roles, type)) {
     return c.json({ error: "forbidden" }, 403);
   }
-  const report = buildReport(type, await listEvents(pool, id), await asOf(pool, id));
+  const report = buildReport(type, await listEvents(db, id), await asOf(db, id));
   c.header("content-type", "text/csv; charset=utf-8");
   c.header("content-disposition", `attachment; filename="${type}.csv"`);
   return c.body(toCsv(report));
@@ -333,14 +337,14 @@ app.post("/tenants/:id/reports/:type/refresh", async (c) => {
   if (!session) return c.json({ error: "unauthorized" }, 401);
   if (session.activeTenant !== id) return c.json({ error: "forbidden" }, 403);
   if (!chainSource) return c.json({ error: "chain_source_not_configured" }, 501);
-  const updated = await refreshFromSource(pool, id, chainSource);
+  const updated = await refreshFromSource(db, id, chainSource);
   return c.json({ updated });
 });
 
 // Provisioning (two-phase onboarding) lands later.
 
 async function main(): Promise<void> {
-  await applySchema(pool);
+  await applyMigrations(pool, MIGRATIONS_DIR);
   if (config.enabled) {
     serve({ fetch: app.fetch, port: config.port }, (info) => {
       console.log(`fiscus platform on :${info.port}`);
@@ -353,4 +357,4 @@ main().catch((error) => {
   process.exit(1);
 });
 
-export { app, auth, config, pool };
+export { app, auth, config, db, pool };
