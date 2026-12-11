@@ -17,6 +17,10 @@ build: _install
 test: _install
     @npm run --silent test
 
+# Two-phase onboarding, role assignment and report exports (needs Postgres).
+e2e: _install
+    @npm run --silent e2e
+
 dev: _install
     @npm run dev
 

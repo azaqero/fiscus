@@ -94,6 +94,11 @@ test-platform:
     @echo '{{BOLD + CYAN}}▶ platform · testing · Hono{{NORMAL}}'
     @just -f platform/Justfile test
 
+# Named CI entry point: two-phase onboarding, roles and exports.
+e2e: build-core
+    @echo '{{BOLD + CYAN}}▶ platform · e2e · onboarding + roles{{NORMAL}}'
+    @just -f platform/Justfile e2e
+
 # --- Aggregate tasks ---
 build: build-core build-on-chain build-off-chain build-platform build-frontend
     @echo '{{BOLD + GREEN}}✓ Build complete{{NORMAL}}'

@@ -37,6 +37,19 @@ just clean    # Remove build artifacts
 
 When a component provisions a local devnet, its `dev` writes the connection details into `.env` and the off-chain component connects to it automatically; with no local devnet it falls back to Demeter's Blockfrost-compatible API (needs `DEMETER_API_KEY`). You never wire this by hand — it follows the presence of `INDEXER_URL` in `.env`.
 
+## CI
+
+`.github/workflows/ci.yml` runs on every push and pull request:
+
+- **core** — install and `tsc` (the `dist` the other jobs import).
+- **platform** — Postgres service, typecheck, the full test suite and `just e2e`
+  (two-phase onboarding, role assignment, report exports).
+- **frontend** — typecheck, vitest and `next build`.
+
+Not in CI: the on-chain Aiken build and the devnet/preprod integration run, which
+need the Aiken toolchain, Yaci DevKit and funded keys. Run those locally with
+`just build-on-chain`, `just test-integration` and `just demo`.
+
 ## On-chain: Aiken
 
 The `on-chain/` directory contains the smart contract logic written in Aiken.

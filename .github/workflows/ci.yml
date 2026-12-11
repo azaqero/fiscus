@@ -1,0 +1,95 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    name: core
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: core
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: core/package-lock.json
+      - run: npm ci
+      - run: npx tsc
+
+  platform:
+    name: platform
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: fiscus
+          POSTGRES_PASSWORD: fiscus
+          POSTGRES_DB: fiscus
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fiscus"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PLATFORM_TEST_DB_URL: postgres://fiscus:fiscus@localhost:5432/fiscus
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build core (the platform imports its dist)
+        working-directory: core
+        run: |
+          npm ci
+          npx tsc
+      - name: Install platform
+        working-directory: platform
+        run: npm ci
+      - name: Typecheck
+        working-directory: platform
+        run: npm run typecheck
+      - name: Unit + integration tests
+        working-directory: platform
+        run: npm test
+      - name: Two-phase onboarding, roles and exports
+        working-directory: platform
+        run: npm run e2e
+
+  frontend:
+    name: frontend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build core (the dApp imports its dist)
+        working-directory: core
+        run: |
+          npm ci
+          npx tsc
+      - name: Install frontend
+        working-directory: frontend
+        run: npm ci
+      - name: Typecheck
+        working-directory: frontend
+        run: npm run typecheck
+      - name: Tests
+        working-directory: frontend
+        run: npm test
+      - name: Build
+        working-directory: frontend
+        run: npm run build

@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "start": "node dist/server.js",
     "test": "vitest run --passWithNoTests",
-    "db:generate": "drizzle-kit generate && node scripts/patch-migrations.mjs"
+    "db:generate": "drizzle-kit generate && node scripts/patch-migrations.mjs",
+    "e2e": "vitest run test/provision.test.ts test/rolesAdmin.test.ts test/export.test.ts"
   },
   "dependencies": {
     "@fiscus/core": "file:../core",
