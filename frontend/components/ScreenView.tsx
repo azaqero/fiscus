@@ -46,6 +46,22 @@ function lovelaceOf(balance: Asset[]): Asset | undefined {
   return balance.find((asset) => asset.unit === "lovelace");
 }
 
+/**
+ * What this screen can actually do today. The role permission is broader than
+ * the implemented flows, so label the capability, not the permission token.
+ */
+function capabilityLabel(screen: ScreenKey, permission: Permission | null): string {
+  if (!permission) return "no access";
+  if (screen === "funding") return permission === "read" ? "read-only" : "deposit enabled";
+  if (screen === "my-payments" || (screen === "streams" && permission === "own")) {
+    return "claim enabled";
+  }
+  if (screen === "settings" || screen === "approvals" || screen === "payroll") {
+    return "CLI only";
+  }
+  return "read-only";
+}
+
 // ------------------------------ screen ---------------------------------------
 
 export default function ScreenView({ screen }: { screen: ScreenKey }) {
@@ -500,7 +516,7 @@ export default function ScreenView({ screen }: { screen: ScreenKey }) {
           {SCREEN_META[screen].label} <span className="muted small">· {tenant.name}</span>
         </h1>
         <div className="chips">
-          <span className="chip">{permission ? `${permission} access` : "no access"}</span>
+          <span className="chip">{capabilityLabel(screen, permission)}</span>
           <span className={`net ${deployment.network}`}>{deployment.network}</span>
           {snapshot.loading && <span className="chip">reading chain…</span>}
         </div>
