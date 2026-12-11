@@ -23,7 +23,7 @@ import {
 } from "./directory.js";
 import { toCsv } from "./export.js";
 import { requireCapability } from "./rbac.js";
-import { findOperator, rolesForKey, writeAudit } from "./repo.js";
+import { findOperator, rolesForKey, tenantMembershipsForKey, writeAudit } from "./repo.js";
 import {
   allowedReports,
   buildReport,
@@ -133,15 +133,31 @@ app.post("/auth/logout", (c) => {
   return c.json({ ok: true });
 });
 
-app.get("/me", (c) => {
+app.get("/me", async (c) => {
   const session = sessionOf(c);
   if (!session) return c.json({ error: "unauthenticated" }, 401);
+  const tenants =
+    session.kind === "user" ? await tenantMembershipsForKey(db, session.keyHash) : [];
   return c.json({
     keyHash: session.keyHash,
     kind: session.kind,
     roles: session.roles,
     activeTenant: session.activeTenant,
+    tenants,
   });
+});
+
+app.post("/session/tenant", async (c) => {
+  const token = getCookie(c, SESSION_COOKIE);
+  const session = token ? auth.session(token) : null;
+  if (!session || !token) return c.json({ error: "unauthenticated" }, 401);
+  const body = await c.req.json<{ id: string }>();
+  const memberships = await tenantMembershipsForKey(db, session.keyHash);
+  const membership = memberships.find((m) => m.id === body.id);
+  if (!membership) return c.json({ error: "forbidden" }, 403);
+  const updated = auth.setTenant(token, membership.id, membership.roles as never);
+  if (!updated) return c.json({ error: "unauthenticated" }, 401);
+  return c.json({ activeTenant: updated.activeTenant, roles: updated.roles });
 });
 
 // --- Tenant lifecycle (operator) ---

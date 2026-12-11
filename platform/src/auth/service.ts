@@ -98,4 +98,9 @@ export class AuthService {
   session(token: string): Session | null {
     return this.cfg.sessions.get(token);
   }
+
+  /** Switch the active tenant and the roles that apply within it. */
+  setTenant(token: string, tenantId: string, roles: Role[]): Session | null {
+    return this.cfg.sessions.update(token, { activeTenant: tenantId, roles });
+  }
 }

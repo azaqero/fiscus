@@ -16,6 +16,10 @@ export type SessionInit = Omit<Session, "token" | "expiresAt">;
 export interface SessionStore {
   create(data: SessionInit, ttlMs?: number): Session;
   get(token: string): Session | null;
+  update(
+    token: string,
+    patch: Partial<Pick<Session, "activeTenant" | "roles">>,
+  ): Session | null;
   destroy(token: string): void;
 }
 
@@ -35,6 +39,12 @@ export function createSessionStore(now: () => number = Date.now): SessionStore {
         map.delete(token);
         return null;
       }
+      return session;
+    },
+    update(token, patch) {
+      const session = map.get(token);
+      if (!session || now() > session.expiresAt) return null;
+      Object.assign(session, patch);
       return session;
     },
     destroy(token) {
