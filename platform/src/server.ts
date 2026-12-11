@@ -24,6 +24,7 @@ import {
 import { toCsv } from "./export.js";
 import { prepareProvision, ProvisionError, submitProvision, type ProvisionParameters } from "./provision.js";
 import { requireCapability } from "./rbac.js";
+import { assignRole, listRoles, revokeRole, RoleError } from "./rolesAdmin.js";
 import { findOperator, rolesForKey, tenantMembershipsForKey, writeAudit } from "./repo.js";
 import {
   allowedReports,
@@ -86,7 +87,11 @@ function require(
 }
 
 function handle(error: unknown) {
-  if (error instanceof TenantError || error instanceof DirectoryError) {
+  if (
+    error instanceof TenantError ||
+    error instanceof DirectoryError ||
+    error instanceof RoleError
+  ) {
     return { error: error.message, status: error.status };
   }
   throw error;
@@ -275,6 +280,62 @@ app.post("/tenants/:id/submit", async (c) => {
   } catch (error) {
     if (error instanceof ProvisionError) return c.json({ error: error.message }, error.status);
     throw error;
+  }
+});
+
+// --- Role assignment (Owner; the only supported way to grant a role) ---
+
+app.get("/tenants/:id/roles", async (c) => {
+  const guard = require(c, "role:assign");
+  if (guard.error) return c.json({ error: "unauthorized" }, guard.status);
+  const id = c.req.param("id");
+  if (guard.session.activeTenant !== id) return c.json({ error: "forbidden" }, 403);
+  try {
+    return c.json(await listRoles(db, id));
+  } catch (error) {
+    const failure = handle(error);
+    return c.json({ error: failure.error }, failure.status);
+  }
+});
+
+app.post("/tenants/:id/roles", async (c) => {
+  const guard = require(c, "role:assign");
+  if (guard.error) return c.json({ error: "unauthorized" }, guard.status);
+  const id = c.req.param("id");
+  if (guard.session.activeTenant !== id) return c.json({ error: "forbidden" }, 403);
+  const body = await c.req.json<{ keyHash?: string; role?: string }>();
+  if (!body.keyHash || !body.role) return c.json({ error: "missing_key_hash_or_role" }, 400);
+  try {
+    const assignment = await assignRole(db, {
+      tenantId: id,
+      actor: guard.session.keyHash,
+      keyHash: body.keyHash,
+      role: body.role,
+    });
+    return c.json(assignment, assignment.created ? 201 : 200);
+  } catch (error) {
+    const failure = handle(error);
+    return c.json({ error: failure.error }, failure.status);
+  }
+});
+
+app.delete("/tenants/:id/roles/:keyHash/:role", async (c) => {
+  const guard = require(c, "role:assign");
+  if (guard.error) return c.json({ error: "unauthorized" }, guard.status);
+  const id = c.req.param("id");
+  if (guard.session.activeTenant !== id) return c.json({ error: "forbidden" }, 403);
+  try {
+    return c.json(
+      await revokeRole(db, {
+        tenantId: id,
+        actor: guard.session.keyHash,
+        keyHash: c.req.param("keyHash"),
+        role: c.req.param("role"),
+      }),
+    );
+  } catch (error) {
+    const failure = handle(error);
+    return c.json({ error: failure.error }, failure.status);
   }
 });
 

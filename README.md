@@ -106,7 +106,7 @@ PLATFORM_BACKEND=1 PLATFORM_DB_URL=postgres://fiscus:fiscus@localhost:5432/fiscu
 ```
 
 Endpoints: `/auth/nonce`, `/auth/login`, `/auth/logout`, `/me`, `/tenants[...]`,
-`/tenants/:id/directory`, `/tenants/:id/reports[...]`. **Two-phase onboarding**
+`/tenants/:id/roles`, `/tenants/:id/directory`, `/tenants/:id/reports[...]`. **Two-phase onboarding**
 (operator builds an unsigned tx, the Owner signs with a CIP-30 wallet) is planned;
 the role source of truth is the DB, with an on-chain mirror documented as a
 future (**hybrid**) option.
