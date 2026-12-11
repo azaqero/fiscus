@@ -23,6 +23,7 @@ import {
 import { loadDeployment, type Deployment } from "@/lib/deployment";
 import { api } from "@/lib/api";
 import { landingPath } from "@/lib/auth/roles";
+import { inferViewRole, viewRolesFor, type ViewRole } from "@/lib/viewRole";
 import { useSession } from "@/lib/auth/session";
 import { useWallet } from "@/lib/wallet";
 import WalletAuthAction from "@/components/WalletAuthAction";
@@ -40,7 +41,6 @@ import {
   StreamList,
 } from "@/components/widgets";
 
-type Role = "treasury" | "auditor" | "beneficiary" | "visitor";
 type Status = { kind: "idle" | "busy" | "ok" | "error"; message?: string };
 
 export default function ProductApp() {
@@ -71,26 +71,18 @@ export default function ProductApp() {
     : "";
   const explorer = deployment ? explorerBase(deployment.network) : "https://preprod.cardanoscan.io";
 
-  const roles = useMemo(() => {
-    if (!deployment || !wallet) return { member: false, admin: false, auditor: false, beneficiary: streams.length > 0 };
-    const p = deployment.parameters;
-    return {
-      member: p.members.includes(wallet.keyHash),
-      admin: wallet.keyHash === p.admin,
-      auditor: wallet.keyHash === p.auditor || wallet.address === p.auditorAddress,
-      beneficiary: streams.length > 0,
-    };
-  }, [deployment, wallet, streams.length]);
+  const roles = useMemo(
+    () =>
+      viewRolesFor({
+        keyHash: wallet?.keyHash ?? null,
+        address: wallet?.address ?? null,
+        streamCount: streams.length,
+        parameters: deployment?.parameters ?? null,
+      }),
+    [deployment, wallet, streams.length],
+  );
 
-  const role: Role = !wallet
-    ? "visitor"
-    : roles.auditor
-      ? "auditor"
-      : roles.member || roles.admin
-        ? "treasury"
-        : roles.beneficiary
-          ? "beneficiary"
-          : "visitor";
+  const role = inferViewRole(wallet?.keyHash ?? null, roles);
 
   const refresh = useCallback(
     async (connected = wallet, connection = providerUrl) => {
@@ -398,7 +390,7 @@ export default function ProductApp() {
   );
 }
 
-function roleCopy(role: Role, roles: { admin: boolean }, threshold: number, streamCount: number): string {
+function roleCopy(role: ViewRole, roles: { admin: boolean }, threshold: number, streamCount: number): string {
   if (role === "auditor")
     return "Auditor — every approved payout forces a receipt to your address. This is your verifiable ledger.";
   if (role === "treasury")
