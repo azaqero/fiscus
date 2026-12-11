@@ -921,6 +921,52 @@ input.grow {
   margin: 0;
 }
 
+/* --- reports -------------------------------------------------------------- */
+.report-card {
+  text-align: left;
+  background: linear-gradient(180deg, var(--panel), var(--panel-2));
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.report-card[aria-selected="true"] {
+  border-color: var(--accent);
+}
+
+.report-detail {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+
+.report-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.report-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.report-amount {
+  font: 600 12px var(--mono);
+  margin-left: auto;
+  white-space: nowrap;
+}
+
 /* --- chain read notice ---------------------------------------------------- */
 .chain-notice {
   display: flex;

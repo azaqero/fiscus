@@ -35,6 +35,7 @@ import ConnectionDrawer from "@/components/ConnectionDrawer";
 import MemberList from "@/components/MemberList";
 import TxPanel, { txBusy, type TxState } from "@/components/TxPanel";
 import ChainNotice from "@/components/ChainNotice";
+import ReportsView from "@/components/ReportsView";
 
 type Status = { kind: "idle" | "busy" | "ok" | "error"; message?: string };
 
@@ -60,6 +61,7 @@ function capabilityLabel(screen: ScreenKey, permission: Permission | null): stri
   if (screen === "settings" || screen === "approvals" || screen === "payroll") {
     return "CLI only";
   }
+  if (screen === "reports") return "export enabled";
   return "read-only";
 }
 
@@ -295,6 +297,10 @@ export default function ScreenView({ screen }: { screen: ScreenKey }) {
           </p>
         </section>
       );
+      break;
+
+    case "reports":
+      body = <ReportsView tenantId={tenant.id} explorer={explorer} />;
       break;
 
     case "settings":

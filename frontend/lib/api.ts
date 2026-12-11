@@ -35,6 +35,50 @@ export interface DataSignature {
   signature: string;
 }
 
+export type ReportType = "audit" | "payroll" | "budget" | "grants" | "cashflow";
+
+export interface ReportRow {
+  txHash: string;
+  outputIndex: number;
+  kind: string;
+  address: string | null;
+  category: string | null;
+  amount: string;
+  assetUnit: string;
+  slot: number | null;
+  blockTime: string | null;
+}
+
+export interface Report {
+  type: ReportType;
+  rows: ReportRow[];
+  totals: Record<string, string>;
+  asOf: { slot: number | null; syncedAt: string | null };
+}
+
+/** Fetch a CSV/PDF export with the session cookie and save it. */
+export async function downloadReport(
+  tenantId: string,
+  type: ReportType,
+  format: "csv" | "pdf",
+): Promise<void> {
+  const res = await fetch(
+    `${BASE}/tenants/${tenantId}/reports/${type}/export?format=${format}`,
+    { credentials: "include" },
+  );
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(body.error ?? res.statusText);
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = `${type}.${format}`;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
+
 export const api = {
   nonce: () => request<{ nonce: string; expiresAt: number }>("/auth/nonce", { method: "POST" }),
   login: (body: { nonce: string; signature: DataSignature; address: string }) =>
@@ -49,4 +93,8 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ id }),
     }),
+  reports: (tenantId: string) =>
+    request<{ allowed: ReportType[] | "all" | "own" }>(`/tenants/${tenantId}/reports`),
+  report: (tenantId: string, type: ReportType) =>
+    request<Report>(`/tenants/${tenantId}/reports/${type}`),
 };

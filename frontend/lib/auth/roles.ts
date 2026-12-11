@@ -100,6 +100,12 @@ export const SCREEN_META: Record<ScreenKey, ScreenMeta> = {
     verb: "Verify receipts",
     oneLiner: "One verifiable receipt minted for every payout.",
   },
+  reports: {
+    label: "Reports",
+    group: "Records",
+    verb: "Open reports",
+    oneLiner: "Payroll, grants, budget, cashflow and audit reports; CSV or PDF.",
+  },
 };
 
 const SCREEN_GROUP_ORDER: ScreenGroup[] = ["Treasury", "Payroll", "Records", "Workspace"];
