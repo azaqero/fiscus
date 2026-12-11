@@ -8,6 +8,14 @@ import { AuthError, AuthService } from "./auth/service.js";
 import { createSessionStore } from "./auth/session.js";
 import { loadConfig } from "./config.js";
 import { applySchema, createPool } from "./db/client.js";
+import {
+  addAddress,
+  createPerson,
+  DirectoryError,
+  listPeople,
+  resolveAddress,
+  serializePerson,
+} from "./directory.js";
 import { requireCapability } from "./rbac.js";
 import { findOperator, rolesForKey, writeAudit } from "./repo.js";
 import {
@@ -180,7 +188,75 @@ app.post("/tenants/:id/archive", async (c) => {
   }
 });
 
-// Provisioning (two-phase onboarding) and directory/report routes land later.
+// --- Contact directory (tenant members; PII filtered by role) ---
+
+app.get("/tenants/:id/directory", async (c) => {
+  const session = sessionOf(c);
+  const id = c.req.param("id");
+  if (!session) return c.json({ error: "unauthorized" }, 401);
+  if (session.activeTenant !== id) return c.json({ error: "forbidden" }, 403);
+  const people = await listPeople(pool, id, c.req.query("q"));
+  return c.json(people.map((p) => serializePerson(p, session.roles)));
+});
+
+app.get("/tenants/:id/directory/resolve", async (c) => {
+  const session = sessionOf(c);
+  const id = c.req.param("id");
+  if (!session) return c.json({ error: "unauthorized" }, 401);
+  if (session.activeTenant !== id) return c.json({ error: "forbidden" }, 403);
+  const address = c.req.query("address") ?? "";
+  return c.json(await resolveAddress(pool, id, address));
+});
+
+app.post("/tenants/:id/directory", async (c) => {
+  const guard = require(c, "directory:full");
+  if (guard.error) return c.json({ error: "unauthorized" }, guard.status);
+  const id = c.req.param("id");
+  if (guard.session.activeTenant !== id) return c.json({ error: "forbidden" }, 403);
+  const body = await c.req.json<{
+    displayName: string;
+    email?: string;
+    entity?: string;
+    department?: string;
+    roleHint?: string;
+    addresses?: { address: string; network?: string; label?: string }[];
+  }>();
+  try {
+    const person = await createPerson(pool, {
+      tenantId: id,
+      actor: guard.session.keyHash,
+      ...body,
+    });
+    return c.json(serializePerson(person, guard.session.roles), 201);
+  } catch (error) {
+    if (error instanceof DirectoryError) return c.json({ error: error.message }, error.status);
+    throw error;
+  }
+});
+
+app.post("/tenants/:id/directory/:personId/addresses", async (c) => {
+  const guard = require(c, "directory:full");
+  if (guard.error) return c.json({ error: "unauthorized" }, guard.status);
+  const id = c.req.param("id");
+  if (guard.session.activeTenant !== id) return c.json({ error: "forbidden" }, 403);
+  const body = await c.req.json<{ address: string; network?: string; label?: string }>();
+  try {
+    const person = await addAddress(pool, {
+      tenantId: id,
+      personId: c.req.param("personId"),
+      address: body.address,
+      network: body.network,
+      label: body.label,
+      actor: guard.session.keyHash,
+    });
+    return c.json(serializePerson(person, guard.session.roles), 201);
+  } catch (error) {
+    if (error instanceof DirectoryError) return c.json({ error: error.message }, error.status);
+    throw error;
+  }
+});
+
+// Provisioning (two-phase onboarding) and report routes land later.
 
 async function main(): Promise<void> {
   await applySchema(pool);
