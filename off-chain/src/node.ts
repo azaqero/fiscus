@@ -2,12 +2,17 @@ import { existsSync } from "node:fs";
 
 import { config as loadDotenv } from "dotenv";
 import {
-  BlockfrostProvider,
   customNetwork,
   MeshWallet,
   type NetworkInput,
   YaciProvider,
 } from "@meshsdk/core";
+import {
+  createProvider,
+  demeterUrl,
+  type ChainProvider,
+  type ProviderConfig,
+} from "@fiscus/core";
 
 // Node-only helpers: reading configuration from the environment and wiring up
 // a provider + wallet. Importing this in a browser bundle would pull in
@@ -16,12 +21,6 @@ import {
 
 const NETWORK_IDS = { preview: 0, preprod: 0, mainnet: 1 } as const;
 export type Network = keyof typeof NETWORK_IDS;
-
-// Demeter's Blockfrost-compatible API, authenticated by the key in the hostname.
-// Mesh's BlockfrostProvider sends no key header when given a URL, so the port's
-// key must be the first label of the host (see https://demeter.run/docs/blockfrost).
-const demeterUrl = (network: Network, apiKey: string) =>
-  `https://${apiKey}.cardano-${network}.blockfrost-m1.dmtr.host/api/v0`;
 
 // How this project reaches the chain. The choice is driven entirely by the
 // shared ../.env, which is the cardano-init interface contract's connection
@@ -32,11 +31,7 @@ const demeterUrl = (network: Network, apiKey: string) =>
 //     needed, and the devnet's faucet (YACI_ADMIN_URL) can fund wallets.
 //   • INDEXER_URL absent → Demeter's Blockfrost-compatible API, which needs
 //     DEMETER_API_KEY.
-export type ChainProvider = BlockfrostProvider | YaciProvider;
-
-export type ProviderConfig =
-  | { kind: "yaci"; url: string; adminUrl?: string }
-  | { kind: "blockfrost"; url: string };
+export { createProvider, type ChainProvider, type ProviderConfig };
 
 export type ChainEnv = {
   network: Network;
@@ -102,18 +97,6 @@ export function loadEnv(
       mnemonic: mnemonicRaw.trim().split(/\s+/),
     },
   };
-}
-
-/** Construct the chain provider described by the resolved environment. */
-export function createProvider(config: ProviderConfig): ChainProvider {
-  if (config.kind === "yaci") {
-    // Two-arg form wires up the faucet/topup admin API when available.
-    return config.adminUrl
-      ? new YaciProvider(config.url, config.adminUrl)
-      : new YaciProvider(config.url);
-  }
-  // A URL (not a project id) selects Mesh's custom-endpoint mode.
-  return new BlockfrostProvider(config.url);
 }
 
 /**

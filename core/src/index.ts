@@ -12,3 +12,4 @@ export * from "./vesting.js";
 export * from "./spendState.js";
 export * from "./types.js";
 export * from "./roles.js";
+export * from "./provider.js";
