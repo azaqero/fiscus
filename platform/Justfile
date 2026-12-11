@@ -6,6 +6,11 @@ _install:
     @if [ ! -d ../core/node_modules ]; then (cd ../core && npm install --no-fund --no-audit --loglevel=error); fi
     @(cd ../core && npm run --silent build)
 
+# Local demo: give a wallet a tenant + role.
+#   just -f platform/Justfile seed-demo --address addr_test1... 
+seed-demo *args: _install
+    @node scripts/seed-demo.mjs {{args}}
+
 build: _install
     @npm run --silent build
 
