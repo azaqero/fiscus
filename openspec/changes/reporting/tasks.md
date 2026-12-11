@@ -29,21 +29,21 @@ Chain strategy: stacked-to-main
 ## Phase 1: Chain Cache (test-first)
 
 - [ ] 1.1 RED: idempotent upsert, duplicate rejected, TTL refresh, as-of
-- [ ] 1.2 Add `chain_events` + `cache_state` to `platform/src/db/schema.ts`
-- [ ] 1.3 Create reversible migration in `platform/src/db/migrations/`
-- [ ] 1.4 Create `platform/src/cache.ts`: cache-first, lazy fill, forced refresh
-- [ ] 1.5 Reorg re-sync by `tx_hash + output_index`
+- [x] 1.2 Add `chain_events` + `cache_state` to `platform/src/db/schema.ts`
+- [x] 1.3 Create reversible migration in `platform/src/db/migrations/`
+- [x] 1.4 Create `platform/src/cache.ts`: cache-first, lazy fill, forced refresh — lazy fill lives in `server.ts`; `cache_state` TTL still pending
+- [x] 1.5 Reorg re-sync by `tx_hash + output_index`
 
 ## Phase 2: Reports (test-first)
 
 - [ ] 2.1 RED: role filter map (from `@fiscus/core` `REPORT_ACCESS`), beneficiary own-only, cross-tenant
-- [ ] 2.2 Create `platform/src/reports.ts`: `ReportModel` + 5 report builders
+- [x] 2.2 Create `platform/src/reports.ts`: `ReportModel` + 5 report builders
 - [ ] 2.3 Compose cache + directory names; totals reconcile with receipts
-- [ ] 2.4 Expose `GET /reports`, `GET /reports/:type`, `POST /reports/:type/refresh`
+- [x] 2.4 Expose `GET /reports`, `GET /reports/:type`, `POST /reports/:type/refresh`
 
 ## Phase 3: Export
 
-- [ ] 3.1 Create `platform/src/export.ts`: CSV from `ReportModel`
+- [x] 3.1 Create `platform/src/export.ts`: CSV from `ReportModel`
 - [ ] 3.2 Add server-side PDF rendering from the same model
 - [ ] 3.3 `GET /reports/:type/export?format=csv|pdf` honors identical filters
 
@@ -57,4 +57,4 @@ Chain strategy: stacked-to-main
 
 - [ ] 5.1 Integration: totals vs receipts, export parity, cross-tenant (Postgres test schema)
 - [ ] 5.2 Contract: lazy fill + refresh against devnet
-- [ ] 5.3 Update README/roles note on reports and cache behavior
+- [x] 5.3 Update README/roles note on reports and cache behavior — platform README section documents cache/lazy fill/refresh and the real chain source

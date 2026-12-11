@@ -30,30 +30,30 @@ Chain strategy: stacked-to-main
 
 - [ ] 1.1 Add Vitest + React Testing Library + jsdom to `frontend`
 - [ ] 1.2 RED: tests for `landingPath` / `sectionsFor` / `permissionFor`
-- [ ] 1.3 Create `frontend/lib/auth/roles.ts` (helpers over `@fiscus/core` role matrices)
-- [ ] 1.4 Create `frontend/lib/api.ts` (auth / me / session client)
-- [ ] 1.5 Create `frontend/lib/auth/session.tsx` (`SessionProvider`)
+- [x] 1.3 Create `frontend/lib/auth/roles.ts` (helpers over `@fiscus/core` role matrices)
+- [x] 1.4 Create `frontend/lib/api.ts` (auth / me / session client)
+- [x] 1.5 Create `frontend/lib/auth/session.tsx` (`SessionProvider`)
 
 ## Phase 2: Login + Session (test-first)
 
 - [ ] 2.1 RED: login signs nonce, invalid signature rejected, 401 re-auth
-- [ ] 2.2 Create `frontend/components/Login.tsx` (connect + `signData`)
-- [ ] 2.3 Create `frontend/components/OrgSelector.tsx` (multi-tenant)
+- [x] 2.2 Create `frontend/components/Login.tsx` (connect + `signData`)
+- [x] 2.3 Create `frontend/components/OrgSelector.tsx` (multi-tenant)
 - [ ] 2.4 Wire session persistence + sign-out
 
 ## Phase 3: Routing + Views
 
-- [ ] 3.1 Create `frontend/app/(app)/layout.tsx` guard + nav filter
-- [ ] 3.2 Create `frontend/app/(app)/page.tsx` consolidated home
-- [ ] 3.3 Create `frontend/app/(app)/[screen]/page.tsx` role dashboards
+- [x] 3.1 Create `frontend/app/(app)/layout.tsx` guard + nav filter
+- [x] 3.2 Create `frontend/app/(app)/page.tsx` consolidated home
+- [x] 3.3 Create `frontend/app/(app)/[screen]/page.tsx` role dashboards
 - [ ] 3.4 Modify `frontend/app/page.tsx` landing + login wall
 - [ ] 3.5 Route guards redirect forbidden screens to `landingPath`
 
 ## Phase 4: Integration
 
-- [ ] 4.1 Move chain widgets from `ProductApp.tsx` into role screens
+- [x] 4.1 Move chain widgets from `ProductApp.tsx` into role screens — new `components/ScreenView.tsx` + `useChainSnapshot`; `ProductApp` still renders at `/` (see 3.4/4.2)
 - [ ] 4.2 Remove the local four-role inference
-- [ ] 4.3 Verify union nav + highest permission per screen
+- [x] 4.3 Verify union nav + highest permission per screen
 
 ## Phase 5: Tests + Docs
 
