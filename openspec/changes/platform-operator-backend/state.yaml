@@ -1,13 +1,13 @@
 change: platform-operator-backend
 created: 2026-12-11
 status: in-progress
-phase: tasks
+phase: apply
 artifacts:
   proposal: done
   specs: done
   design: done
   tasks: done
-  apply: pending
+  apply: in-progress
 next: apply
 notes:
   - hybrid persistence (openspec files + Engram)
@@ -17,3 +17,4 @@ notes:
   - PR0: extract core/ (@fiscus/core): chain modules + role contract (catalog/capability/UI/report matrices) (AGENTS rule 5)
   - split: PR0 core, PR1 foundation, PR2 auth+rbac, PR3 lifecycle, PR4 directory, PR5 tests/docs
   - DB: PostgreSQL (node-postgres); system PG; async repos; tests use throwaway schema
+  - progress: PR0 core done; PR1 foundation done (Postgres); PR2 auth/rbac/audit done

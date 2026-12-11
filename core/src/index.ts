@@ -3,6 +3,7 @@
 // chain adapters and the role contract.
 
 export * from "./api.js";
+export * from "./auth.js";
 export * from "./blueprint.js";
 export * from "./blueprint.generated.js";
 export * from "./receipt.js";
