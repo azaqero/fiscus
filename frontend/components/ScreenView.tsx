@@ -1,9 +1,9 @@
 "use client";
 
-import { BrowserWallet, TxBuilder } from "@meshsdk/core";
+import { TxBuilder } from "@meshsdk/core";
 import type { Asset } from "@meshsdk/core";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import {
   buildClaimParts,
@@ -22,6 +22,7 @@ import {
 } from "@/lib/auth/roles";
 import { useSession } from "@/lib/auth/session";
 import { useChainSnapshot } from "@/lib/useChainSnapshot";
+import { useWallet } from "@/lib/wallet";
 import {
   explorerBase,
   hexToText,
@@ -30,6 +31,9 @@ import {
   short,
   StreamList,
 } from "@/components/widgets";
+import ConnectionDrawer from "@/components/ConnectionDrawer";
+import MemberList from "@/components/MemberList";
+import TxPanel, { txBusy, type TxState } from "@/components/TxPanel";
 
 type Status = { kind: "idle" | "busy" | "ok" | "error"; message?: string };
 
@@ -46,6 +50,7 @@ function lovelaceOf(balance: Asset[]): Asset | undefined {
 
 export default function ScreenView({ screen }: { screen: ScreenKey }) {
   const { session } = useSession();
+  const { wallet, installed, connect: connectWallet, reconnecting, reconnectFailed } = useWallet();
   const permission: Permission | null = session
     ? permissionFor(session.roles, screen)
     : null;
@@ -69,24 +74,10 @@ export default function ScreenView({ screen }: { screen: ScreenKey }) {
   }, [tenant]);
 
   const snapshot = useChainSnapshot(deployment);
-  const [providerDraft, setProviderDraft] = useState("");
-  const [wallet, setWallet] = useState<{ address: string; keyHash: string } | null>(null);
-  const walletRef = useRef<BrowserWallet | null>(null);
-  const [installed, setInstalled] = useState<{ name: string }[]>([]);
   const [depositAmount, setDepositAmount] = useState("10");
   const [status, setStatus] = useState<Status>({ kind: "idle" });
-
-  useEffect(() => {
-    try {
-      setInstalled(BrowserWallet.getInstalledWallets().map((w) => ({ name: w.name })));
-    } catch {
-      setInstalled([]);
-    }
-  }, []);
-
-  useEffect(() => {
-    setProviderDraft(snapshot.providerUrl);
-  }, [snapshot.providerUrl]);
+  const [tx, setTx] = useState<TxState | null>(null);
+  const [connOpen, setConnOpen] = useState(false);
 
   const keyHash = wallet?.keyHash ?? session?.keyHash ?? null;
   const fundingTxs = useMemo(
@@ -107,11 +98,7 @@ export default function ScreenView({ screen }: { screen: ScreenKey }) {
   const connect = async (name: string) => {
     setStatus({ kind: "busy", message: `Connecting ${name}…` });
     try {
-      const instance = await BrowserWallet.enable(name);
-      walletRef.current = instance;
-      const address = await instance.getChangeAddress();
-      const { resolvePaymentKeyHash } = await import("@meshsdk/core");
-      setWallet({ address, keyHash: resolvePaymentKeyHash(address) });
+      await connectWallet(name);
       setStatus({ kind: "ok", message: "" });
       await snapshot.refresh();
     } catch (cause) {
@@ -121,25 +108,26 @@ export default function ScreenView({ screen }: { screen: ScreenKey }) {
 
   const runTx = async (label: string, parts: ReturnType<typeof buildDepositParts>) => {
     if (!deployment) return;
-    const instance = walletRef.current;
+    const instance = wallet?.instance;
     if (!instance) {
       setStatus({ kind: "error", message: `${label}: connect a wallet first.` });
       return;
     }
-    setStatus({ kind: "busy", message: `${label}: building…` });
+    setTx({ label, phase: "building" });
     try {
       const builder = new TxBuilder({
         network: deployment.network,
         provider: makeProvider(snapshot.providerUrl),
       });
       const built = await builder.build(parts, { payer: instance });
-      setStatus({ kind: "busy", message: `${label}: sign in your wallet…` });
+      setTx({ label, phase: "signing" });
       await built.sign();
+      setTx({ label, phase: "submitting" });
       await built.submit();
-      setStatus({ kind: "ok", message: `${label} confirmed · ${short(built.txHash)}` });
+      setTx({ label, phase: "confirmed", txHash: built.txHash });
       await snapshot.refresh();
     } catch (cause) {
-      setStatus({ kind: "error", message: `${label}: ${(cause as Error).message}` });
+      setTx({ label, phase: "error", error: (cause as Error).message });
     }
   };
 
@@ -153,7 +141,7 @@ export default function ScreenView({ screen }: { screen: ScreenKey }) {
       if (!utxo) throw new Error("treasury UTxO not found");
       await runTx("Deposit", buildDepositParts(deployment, utxo, BigInt(Math.round(amount * 1e6))));
     } catch (cause) {
-      setStatus({ kind: "error", message: `Deposit: ${(cause as Error).message}` });
+      setTx({ label: "Deposit", phase: "error", error: (cause as Error).message });
     }
   };
 
@@ -179,19 +167,19 @@ export default function ScreenView({ screen }: { screen: ScreenKey }) {
             stays in your browser.
           </p>
         </header>
-        <div className="row">
-          <input
-            className="grow"
-            aria-label="Chain provider URL"
-            placeholder="https://<key>.cardano-preprod.blockfrost-m1.dmtr.host/api/v0"
-            value={providerDraft}
-            onChange={(event) => setProviderDraft(event.target.value)}
-            onKeyDown={(event) => event.key === "Enter" && snapshot.saveProvider(providerDraft)}
-          />
-          <button onClick={() => snapshot.saveProvider(providerDraft)} disabled={!providerDraft.trim()}>
-            Continue
-          </button>
+        <div className="empty">
+          <p style={{ marginTop: 0 }}>
+            Connect a Blockfrost-compatible provider to read the chain. The URL stays in
+            your browser.
+          </p>
+          <button onClick={() => setConnOpen(true)}>Set up connection</button>
         </div>
+        <ConnectionDrawer
+          open={connOpen}
+          initial={snapshot.providerUrl}
+          onClose={() => setConnOpen(false)}
+          onSave={snapshot.saveProvider}
+        />
       </div>
     );
   }
@@ -231,15 +219,32 @@ export default function ScreenView({ screen }: { screen: ScreenKey }) {
     ? hexToText(deployment.scripts.wallet.tokenName)
     : "";
 
+  const signingScreen =
+    screen === "funding" || screen === "my-payments" || (screen === "streams" && permission === "own");
   const connectBar =
-    !wallet && installed.length > 0 ? (
-      <p className="row" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        {installed.map((candidate) => (
-          <button key={candidate.name} className="secondary" onClick={() => void connect(candidate.name)}>
-            Connect {candidate.name}
-          </button>
-        ))}
-      </p>
+    signingScreen && !wallet ? (
+      reconnecting ? (
+        <p className="hint">Reconnecting your wallet…</p>
+      ) : installed.length > 0 ? (
+        <div style={{ marginBottom: 14 }}>
+          <p className="row" style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: 0 }}>
+            {installed.map((candidate) => (
+              <button
+                key={candidate.name}
+                className="secondary"
+                onClick={() => void connect(candidate.name)}
+              >
+                Connect {candidate.name}
+              </button>
+            ))}
+          </p>
+          {reconnectFailed && (
+            <p className="hint">Couldn&apos;t reconnect {reconnectFailed}. Connect again.</p>
+          )}
+        </div>
+      ) : reconnectFailed ? (
+        <p className="hint">Couldn&apos;t reconnect {reconnectFailed}. Unlock or install the wallet.</p>
+      ) : null
     ) : null;
 
   const statusLine = status.message ? (
@@ -307,7 +312,6 @@ export default function ScreenView({ screen }: { screen: ScreenKey }) {
     case "treasury":
       body = (
         <>
-          <PeriodBar usage={snapshot.usage} capLovelace={deployment.parameters.capLovelace} />
           <div className="split">
             <section className="position">
               <div className="position-head">
@@ -327,22 +331,14 @@ export default function ScreenView({ screen }: { screen: ScreenKey }) {
                   {short(treasuryAddress, 12, 8)}
                 </a>
               </div>
-              <div className="members">
-                <span className="eyebrow">
-                  Signers · {deployment.parameters.threshold} of {deployment.parameters.members.length}
-                </span>
-                {deployment.parameters.members.map((member, index) => (
-                  <div className="member" key={member}>
-                    <span className="member-ix">{String(index + 1).padStart(2, "0")}</span>
-                    <span className="mono">{short(member, 10, 6)}</span>
-                    <span className="member-tags">
-                      {member === deployment.parameters.admin && <em className="tag">admin</em>}
-                      {member === deployment.parameters.auditor && <em className="tag alt">auditor</em>}
-                      {keyHash === member && <em className="tag you">you</em>}
-                    </span>
-                  </div>
-                ))}
-              </div>
+              <PeriodBar usage={snapshot.usage} capLovelace={deployment.parameters.capLovelace} />
+              <MemberList
+                members={deployment.parameters.members}
+                admin={deployment.parameters.admin}
+                auditor={deployment.parameters.auditor}
+                me={keyHash}
+                label={`Signers · ${deployment.parameters.threshold} of ${deployment.parameters.members.length}`}
+              />
             </section>
             <section className="ledger">
               <div className="ledger-head">
@@ -384,16 +380,26 @@ export default function ScreenView({ screen }: { screen: ScreenKey }) {
       const canClaim = own;
       body = (
         <section className="streams">
-          <div className="streams-head">
+          <div className="hero">
             <span className="eyebrow">
-              {own ? "Your streams" : "Streams"} · {streams.length}
+              {own ? "Your streams" : "Streams"} · claimable now
             </span>
-            <span className="muted small">
-              {own ? "beneficiary view" : "funded by this treasury"}
-            </span>
+            <div className="hero-value">
+              {formatAda(streams.reduce((sum, item) => sum + item.claimable, 0n))}
+            </div>
+            <p className="hero-sub">
+              {streams.length} stream{streams.length === 1 ? "" : "s"} ·{" "}
+              {formatAda(streams.reduce((sum, item) => sum + item.remaining, 0n))} still
+              locked
+            </p>
           </div>
           {connectBar}
-          <StreamList streams={streams} canClaim={canClaim} busy={status.kind === "busy"} onClaim={claim} />
+          <StreamList
+            streams={streams}
+            canClaim={canClaim}
+            busy={status.kind === "busy" || txBusy(tx)}
+            onClaim={claim}
+          />
         </section>
       );
       break;
@@ -402,12 +408,24 @@ export default function ScreenView({ screen }: { screen: ScreenKey }) {
     case "my-payments":
       body = (
         <section className="streams">
-          <div className="streams-head">
-            <span className="eyebrow">My payments · {myStreams.length}</span>
-            <span className="muted small">claim as they vest</span>
+          <div className="hero">
+            <span className="eyebrow">My payments · claimable now</span>
+            <div className="hero-value">
+              {formatAda(myStreams.reduce((sum, item) => sum + item.claimable, 0n))}
+            </div>
+            <p className="hero-sub">
+              {myStreams.length} stream{myStreams.length === 1 ? "" : "s"} ·{" "}
+              {formatAda(myStreams.reduce((sum, item) => sum + item.remaining, 0n))} still
+              locked
+            </p>
           </div>
           {connectBar}
-          <StreamList streams={myStreams} canClaim busy={status.kind === "busy"} onClaim={claim} />
+          <StreamList
+            streams={myStreams}
+            canClaim
+            busy={status.kind === "busy" || txBusy(tx)}
+            onClaim={claim}
+          />
         </section>
       );
       break;
@@ -427,7 +445,10 @@ export default function ScreenView({ screen }: { screen: ScreenKey }) {
                     inputMode="decimal"
                   />
                   <span className="muted">ADA</span>
-                  <button onClick={() => void deposit()} disabled={status.kind === "busy"}>
+                  <button
+                    onClick={() => void deposit()}
+                    disabled={status.kind === "busy" || txBusy(tx)}
+                  >
                     Deposit
                   </button>
                 </div>
@@ -435,8 +456,8 @@ export default function ScreenView({ screen }: { screen: ScreenKey }) {
                 connectBar ?? <p className="hint">Connect a wallet to fund the treasury.</p>
               )}
             </div>
+            <PeriodBar usage={snapshot.usage} capLovelace={deployment.parameters.capLovelace} />
           </section>
-          <PeriodBar usage={snapshot.usage} capLovelace={deployment.parameters.capLovelace} />
         </>
       );
       break;
@@ -450,18 +471,11 @@ export default function ScreenView({ screen }: { screen: ScreenKey }) {
             {deployment.parameters.members.length} signatures. Approval collection and
             submission run through the CLI until the in-browser approval flow ships.
           </p>
-          <div className="members">
-            {deployment.parameters.members.map((member, index) => (
-              <div className="member" key={member}>
-                <span className="member-ix">{String(index + 1).padStart(2, "0")}</span>
-                <span className="mono">{short(member, 10, 6)}</span>
-                <span className="member-tags">
-                  {member === deployment.parameters.admin && <em className="tag">admin</em>}
-                  {keyHash === member && <em className="tag you">you</em>}
-                </span>
-              </div>
-            ))}
-          </div>
+          <MemberList
+            members={deployment.parameters.members}
+            admin={deployment.parameters.admin}
+            me={keyHash}
+          />
         </section>
       );
       break;
@@ -498,6 +512,12 @@ export default function ScreenView({ screen }: { screen: ScreenKey }) {
       )}
       {statusLine}
       {body}
+
+      <TxPanel
+        tx={tx}
+        explorer={deployment ? explorerBase(deployment.network) : explorerBase("preprod")}
+        onDismiss={() => setTx(null)}
+      />
     </div>
   );
 }

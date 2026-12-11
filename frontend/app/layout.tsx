@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 import { SessionProvider } from "@/lib/auth/session";
+import { WalletProvider } from "@/lib/wallet";
 
 export const metadata: Metadata = {
   title: "Fiscus — treasury, vesting and on-chain receipts",
@@ -13,7 +14,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body>
-        <SessionProvider>{children}</SessionProvider>
+        <SessionProvider>
+          <WalletProvider>{children}</WalletProvider>
+        </SessionProvider>
       </body>
     </html>
   );

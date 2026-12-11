@@ -8,9 +8,11 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { landingPath } from "@/lib/auth/roles";
 import { useSession } from "@/lib/auth/session";
+import { useWallet } from "@/lib/wallet";
 
 export default function Login() {
   const { refresh } = useSession();
+  const { connect: connectWallet } = useWallet();
   const router = useRouter();
   const [wallets, setWallets] = useState<{ name: string }[]>([]);
   const [busy, setBusy] = useState(false);
@@ -28,11 +30,12 @@ export default function Login() {
     setBusy(true);
     setError(null);
     try {
-      const wallet = await BrowserWallet.enable(name);
-      const address = await wallet.getChangeAddress();
+      // Populate the shared wallet context too, or every screen would ask to
+      // connect again after signing in from this page.
+      const connection = await connectWallet(name);
       const { nonce } = await api.nonce();
-      const signature = await wallet.signData(nonce, address);
-      const result = await api.login({ nonce, signature, address });
+      const signature = await connection.instance.signData(nonce, connection.address);
+      const result = await api.login({ nonce, signature, address: connection.address });
       await refresh();
       router.push(landingPath(result.roles as Role[]));
     } catch (e) {

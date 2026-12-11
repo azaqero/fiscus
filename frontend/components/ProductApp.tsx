@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { BrowserWallet, TxBuilder, type Asset } from "@meshsdk/core";
+import { TxBuilder, type Asset } from "@meshsdk/core";
 import type { Role as CoreRole } from "@fiscus/core";
 import {
   assertProviderReachable,
@@ -24,7 +24,11 @@ import { loadDeployment, type Deployment } from "@/lib/deployment";
 import { api } from "@/lib/api";
 import { landingPath } from "@/lib/auth/roles";
 import { useSession } from "@/lib/auth/session";
+import { useWallet } from "@/lib/wallet";
 import WalletAuthAction from "@/components/WalletAuthAction";
+import ConnectionDrawer from "@/components/ConnectionDrawer";
+import MemberList from "@/components/MemberList";
+import TxPanel, { txBusy, type TxState } from "@/components/TxPanel";
 import {
   Copy,
   explorerBase,
@@ -41,27 +45,21 @@ type Status = { kind: "idle" | "busy" | "ok" | "error"; message?: string };
 export default function ProductApp() {
   const router = useRouter();
   const { refresh: refreshSession } = useSession();
+  const { wallet, installed, connect: connectWallet, reconnecting } = useWallet();
   const [deployment, setDeployment] = useState<Deployment | null>(null);
   const [providerUrl, setProviderUrl] = useState("");
   const [providerOpen, setProviderOpen] = useState(false);
-  const [installed, setInstalled] = useState<{ name: string }[]>([]);
-  const [wallet, setWallet] = useState<{ name: string; address: string; keyHash: string } | null>(null);
-  const walletRef = useRef<BrowserWallet | null>(null);
   const [balance, setBalance] = useState<Asset[]>([]);
   const [usage, setUsage] = useState<{ spent: bigint; cap: bigint; resetAt: number } | null>(null);
   const [streams, setStreams] = useState<VestingStream[]>([]);
   const [receipts, setReceipts] = useState<ReceiptView[]>([]);
   const [depositAmount, setDepositAmount] = useState("10");
   const [status, setStatus] = useState<Status>({ kind: "idle" });
+  const [tx, setTx] = useState<TxState | null>(null);
 
   useEffect(() => {
     setProviderUrl(loadProviderUrl());
     loadDeployment().then(setDeployment).catch((e) => setStatus({ kind: "error", message: (e as Error).message }));
-    try {
-      setInstalled(BrowserWallet.getInstalledWallets().map((w) => ({ name: w.name })));
-    } catch {
-      setInstalled([]);
-    }
   }, []);
 
   const treasuryAddress = deployment?.scripts.wallet?.address ?? "";
@@ -92,12 +90,12 @@ export default function ProductApp() {
           : "visitor";
 
   const refresh = useCallback(
-    async (connected = wallet) => {
-      if (!deployment || !providerUrl) return;
+    async (connected = wallet, connection = providerUrl) => {
+      if (!deployment || !connection) return;
       setStatus({ kind: "busy", message: "Reading the chain…" });
       try {
-        const provider = makeProvider(providerUrl);
-        await assertProviderReachable(provider, providerUrl);
+        const provider = makeProvider(connection);
+        await assertProviderReachable(provider, connection);
         const [bal, utxo, rec] = await Promise.all([
           treasuryAddress ? fetchTreasuryBalance(provider, treasuryAddress) : Promise.resolve<Asset[]>([]),
           fetchTreasuryUtxo(provider, deployment),
@@ -121,25 +119,20 @@ export default function ProductApp() {
     async (name: string) => {
       setStatus({ kind: "busy", message: `Connecting ${name}…` });
       try {
-        const instance = await BrowserWallet.enable(name);
-        walletRef.current = instance;
-        const address = await instance.getChangeAddress();
-        const { resolvePaymentKeyHash } = await import("@meshsdk/core");
-        const connected = { name, address, keyHash: resolvePaymentKeyHash(address) };
-        setWallet(connected);
+        const connected = await connectWallet(name);
         setStatus({ kind: "ok", message: "" });
         await refresh(connected);
       } catch (e) {
         setStatus({ kind: "error", message: (e as Error).message });
       }
     },
-    [refresh],
+    [connectWallet, refresh],
   );
 
   // Connect already granted local signing; entering the workspace adds the
   // backend identity proof (signature over a nonce) and lands on the role screen.
   const enterWorkspace = useCallback(async () => {
-    const instance = walletRef.current;
+    const instance = wallet?.instance;
     if (!instance) return;
     setStatus({ kind: "busy", message: "Signing you in…" });
     try {
@@ -153,34 +146,39 @@ export default function ProductApp() {
     } catch (e) {
       setStatus({ kind: "error", message: (e as Error).message });
     }
-  }, [refreshSession, router]);
+  }, [refreshSession, router, wallet]);
 
-  const saveProvider = useCallback(() => {
-    saveProviderUrl(providerUrl);
-    setProviderOpen(false);
-    refresh();
-  }, [providerUrl, refresh]);
+  const saveProvider = useCallback(
+    (url: string) => {
+      saveProviderUrl(url);
+      setProviderUrl(url);
+      setProviderOpen(false);
+      void refresh(wallet, url);
+    },
+    [wallet, refresh],
+  );
 
   const runTx = useCallback(
     async (label: string, parts: ReturnType<typeof buildDepositParts>) => {
       if (!deployment) return;
-      const instance = walletRef.current;
+      const instance = wallet?.instance;
       if (!instance) return;
-      setStatus({ kind: "busy", message: `${label}: building…` });
+      setTx({ label, phase: "building" });
       try {
         const provider = makeProvider(providerUrl);
         const builder = new TxBuilder({ network: deployment.network, provider });
         const built = await builder.build(parts, { payer: instance });
-        setStatus({ kind: "busy", message: `${label}: sign in your wallet…` });
+        setTx({ label, phase: "signing" });
         await built.sign();
+        setTx({ label, phase: "submitting" });
         await built.submit();
-        setStatus({ kind: "ok", message: `${label} confirmed · ${short(built.txHash)}` });
+        setTx({ label, phase: "confirmed", txHash: built.txHash });
         await refresh();
       } catch (e) {
-        setStatus({ kind: "error", message: `${label}: ${(e as Error).message}` });
+        setTx({ label, phase: "error", error: (e as Error).message });
       }
     },
-    [deployment, providerUrl, refresh],
+    [deployment, providerUrl, refresh, wallet],
   );
 
   const deposit = useCallback(async () => {
@@ -193,7 +191,7 @@ export default function ProductApp() {
       if (!utxo) throw new Error("treasury UTxO not found");
       await runTx("Deposit", buildDepositParts(deployment, utxo, BigInt(Math.round(amount * 1e6))));
     } catch (e) {
-      setStatus({ kind: "error", message: `Deposit: ${(e as Error).message}` });
+      setTx({ label: "Deposit", phase: "error", error: (e as Error).message });
     }
   }, [deployment, providerUrl, depositAmount, runTx]);
 
@@ -207,6 +205,8 @@ export default function ProductApp() {
 
   const lovelaceBalance = balance.find((a) => a.unit === "lovelace");
   const outflowsThisPeriod = receipts.length;
+  const totalClaimable = streams.reduce((sum, s) => sum + s.claimable, 0n);
+  const totalLocked = streams.reduce((sum, s) => sum + s.remaining, 0n);
 
   // ---- first run: setup screen -------------------------------------------
   if (!providerUrl || !deployment) {
@@ -230,9 +230,9 @@ export default function ProductApp() {
                 placeholder="https://<key>.cardano-preprod.blockfrost-m1.dmtr.host/api/v0"
                 value={providerUrl}
                 onChange={(e) => setProviderUrl(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && saveProvider()}
+                onKeyDown={(e) => e.key === "Enter" && saveProvider(providerUrl)}
               />
-              <button onClick={saveProvider} disabled={!providerUrl.trim()}>
+              <button onClick={() => saveProvider(providerUrl)} disabled={!providerUrl.trim()}>
                 Continue
               </button>
             </div>
@@ -278,7 +278,7 @@ export default function ProductApp() {
             compact
             connected={Boolean(wallet)}
             available={installed.length > 0}
-            busy={status.kind === "busy"}
+            busy={status.kind === "busy" || txBusy(tx) || reconnecting}
             onConnect={() => installed[0] && void connect(installed[0].name)}
             onEnter={() => void enterWorkspace()}
           />
@@ -294,19 +294,12 @@ export default function ProductApp() {
         </p>
       )}
 
-      {providerOpen && (
-        <div className="provider-drawer">
-          <input
-            className="grow"
-            value={providerUrl}
-            onChange={(e) => setProviderUrl(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && saveProvider()}
-          />
-          <button onClick={saveProvider}>Save</button>
-        </div>
-      )}
-
-      <PeriodBar usage={usage} capLovelace={deployment.parameters.capLovelace} />
+      <ConnectionDrawer
+        open={providerOpen}
+        initial={providerUrl}
+        onClose={() => setProviderOpen(false)}
+        onSave={saveProvider}
+      />
 
       <p className={`role-line ${role}`}>{roleCopy(role, roles, deployment.parameters.threshold, streams.length)}</p>
 
@@ -327,20 +320,15 @@ export default function ProductApp() {
             <Copy value={treasuryAddress} />
           </div>
 
-          <div className="members">
-            <span className="eyebrow">Signers · {deployment.parameters.threshold} of {deployment.parameters.members.length}</span>
-            {deployment.parameters.members.map((m, i) => (
-              <div className="member" key={m}>
-                <span className="member-ix">{String(i + 1).padStart(2, "0")}</span>
-                <span className="mono">{short(m, 10, 6)}</span>
-                <span className="member-tags">
-                  {m === deployment.parameters.admin && <em className="tag">admin</em>}
-                  {m === deployment.parameters.auditor && <em className="tag alt">auditor</em>}
-                  {wallet?.keyHash === m && <em className="tag you">you</em>}
-                </span>
-              </div>
-            ))}
-          </div>
+          <PeriodBar usage={usage} capLovelace={deployment.parameters.capLovelace} />
+
+          <MemberList
+            members={deployment.parameters.members}
+            admin={deployment.parameters.admin}
+            auditor={deployment.parameters.auditor}
+            me={wallet?.keyHash}
+            label={`Signers · ${deployment.parameters.threshold} of ${deployment.parameters.members.length}`}
+          />
 
           {wallet && (
             <div className="deposit">
@@ -348,7 +336,7 @@ export default function ProductApp() {
               <div className="row">
                 <input value={depositAmount} onChange={(e) => setDepositAmount(e.target.value)} inputMode="decimal" />
                 <span className="muted">ADA</span>
-                <button onClick={deposit} disabled={status.kind === "busy"}>
+                <button onClick={deposit} disabled={status.kind === "busy" || txBusy(tx)}>
                   Deposit
                 </button>
               </div>
@@ -372,18 +360,24 @@ export default function ProductApp() {
 
       {wallet && streams.length > 0 && (
         <section className="streams">
-          <div className="streams-head">
-            <span className="eyebrow">Your streams</span>
-            <span className="muted small">{streams.length} vesting</span>
+          <div className="hero">
+            <span className="eyebrow">Claimable now</span>
+            <div className="hero-value">{formatAda(totalClaimable)}</div>
+            <p className="hero-sub">
+              {streams.length} vesting stream{streams.length === 1 ? "" : "s"} ·{" "}
+              {formatAda(totalLocked)} still locked
+            </p>
           </div>
           <StreamList
             streams={streams}
             canClaim
-            busy={status.kind === "busy"}
+            busy={status.kind === "busy" || txBusy(tx) || reconnecting}
             onClaim={claim}
           />
         </section>
       )}
+
+      <TxPanel tx={tx} explorer={explorer} onDismiss={() => setTx(null)} />
 
       <footer className="foot">
         <span>{status.message || "All amounts are on-chain."}</span>

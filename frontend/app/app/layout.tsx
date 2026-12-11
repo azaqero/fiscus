@@ -7,9 +7,11 @@ import { useEffect, useState } from "react";
 import OrgSelector from "@/components/OrgSelector";
 import { SCREEN_META, screenGroups, screenPath } from "@/lib/auth/roles";
 import { useSession } from "@/lib/auth/session";
+import { useWallet } from "@/lib/wallet";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { session, loading, logout } = useSession();
+  const { disconnect } = useWallet();
   const router = useRouter();
   const pathname = usePathname();
   const [signingOut, setSigningOut] = useState(false);
@@ -33,6 +35,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   async function signOut() {
     setSigningOut(true);
     await logout();
+    disconnect();
     router.replace("/login");
   }
 
