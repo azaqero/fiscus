@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import { BrowserWallet, TxBuilder, type Asset } from "@meshsdk/core";
 import {
   assertProviderReachable,
@@ -20,6 +19,7 @@ import {
   type VestingStream,
 } from "@/lib/chain";
 import { loadDeployment, type Deployment } from "@/lib/deployment";
+import WorkspaceLink from "@/components/WorkspaceLink";
 import {
   Copy,
   explorerBase,
@@ -253,9 +253,7 @@ export default function ProductApp() {
               </button>
             )
           )}
-          <Link className="ghost" href="/login">
-            Sign in
-          </Link>
+          <WorkspaceLink className="ghost" compact />
           <button className="ghost" onClick={() => setProviderOpen((v) => !v)} aria-label="Provider settings">
             ⚙
           </button>
@@ -361,9 +359,7 @@ export default function ProductApp() {
 
       <footer className="foot">
         <span>{status.message || "All amounts are on-chain."}</span>
-        <Link className="foot-link" href="/login">
-          Sign in to your workspace →
-        </Link>
+        <WorkspaceLink className="foot-link" />
       </footer>
     </div>
   );
