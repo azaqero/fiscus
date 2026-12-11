@@ -24,6 +24,7 @@ import {
   lovelaceOf,
   vestingAddressFor,
   type AddressUtxoProvider,
+  type ChainProvider,
   type Deployment,
   type ProviderConfig,
   type ReceiptView,
@@ -79,7 +80,7 @@ export function loadChainEnv(): void {
  */
 export function providerFromEnv(
   env: NodeJS.ProcessEnv = process.env,
-): AddressUtxoProvider | null {
+): ChainProvider | null {
   const indexerUrl = (env.INDEXER_URL ?? "").trim();
   let config: ProviderConfig;
   if (indexerUrl) {

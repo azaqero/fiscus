@@ -10,7 +10,7 @@ import { createNonceStore } from "./auth/nonce.js";
 import { AuthError, AuthService } from "./auth/service.js";
 import { createSessionStore } from "./auth/session.js";
 import { asOf, type ChainSource, listEvents, refreshFromSource } from "./cache.js";
-import { ChainSourceError, createChainSource } from "./chainSource.js";
+import { ChainSourceError, createChainSource, loadChainEnv, providerFromEnv } from "./chainSource.js";
 import { loadConfig } from "./config.js";
 import { applyMigrations, createDb, createPool } from "./db/client.js";
 import {
@@ -22,6 +22,7 @@ import {
   serializePerson,
 } from "./directory.js";
 import { toCsv } from "./export.js";
+import { prepareProvision, ProvisionError, submitProvision, type ProvisionParameters } from "./provision.js";
 import { requireCapability } from "./rbac.js";
 import { findOperator, rolesForKey, tenantMembershipsForKey, writeAudit } from "./repo.js";
 import {
@@ -232,6 +233,51 @@ app.post("/tenants/:id/archive", async (c) => {
   }
 });
 
+// --- Two-phase onboarding (operator prepares, Owner signs) ---
+
+app.post("/tenants/:id/provision", async (c) => {
+  const guard = require(c, "tenant:create");
+  if (guard.error) return c.json({ error: "unauthorized" }, guard.status);
+  if (!provisionProvider) return c.json({ error: "chain_provider_not_configured" }, 501);
+  const body = await c.req.json<{
+    ownerAddress?: string;
+    parameters?: ProvisionParameters;
+  }>();
+  if (!body.ownerAddress) return c.json({ error: "missing_owner_address" }, 400);
+  try {
+    const prepared = await prepareProvision(db, provisionProvider, {
+      tenantId: c.req.param("id"),
+      actor: guard.session.keyHash,
+      ownerAddress: body.ownerAddress,
+      parameters: body.parameters,
+    });
+    return c.json(prepared);
+  } catch (error) {
+    if (error instanceof ProvisionError) return c.json({ error: error.message }, error.status);
+    throw error;
+  }
+});
+
+app.post("/tenants/:id/submit", async (c) => {
+  const guard = require(c, "tenant:create");
+  if (guard.error) return c.json({ error: "unauthorized" }, guard.status);
+  if (!provisionProvider) return c.json({ error: "chain_provider_not_configured" }, 501);
+  const body = await c.req.json<{ step?: string; tx?: string }>();
+  if (!body.step || !body.tx) return c.json({ error: "missing_signed_tx" }, 400);
+  try {
+    const result = await submitProvision(db, provisionProvider, {
+      tenantId: c.req.param("id"),
+      actor: guard.session.keyHash,
+      step: body.step as never,
+      tx: body.tx,
+    });
+    return c.json(result);
+  } catch (error) {
+    if (error instanceof ProvisionError) return c.json({ error: error.message }, error.status);
+    throw error;
+  }
+});
+
 // --- Contact directory (tenant members; PII filtered by role) ---
 
 app.get("/tenants/:id/directory", async (c) => {
@@ -310,6 +356,8 @@ export function setChainSource(source: ChainSource): void {
 
 const configuredChainSource = createChainSource({ db });
 if (configuredChainSource) setChainSource(configuredChainSource);
+loadChainEnv();
+const provisionProvider = providerFromEnv();
 
 /**
  * Cache-first report input: serve cached events, and lazily fill from the

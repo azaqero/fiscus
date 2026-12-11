@@ -99,6 +99,23 @@ Endpoints: `/auth/nonce`, `/auth/login`, `/auth/logout`, `/me`, `/tenants[...]`,
 the role source of truth is the DB, with an on-chain mirror documented as a
 future (**hybrid**) option.
 
+**Two-phase onboarding** is implemented on the platform:
+
+```bash
+# 1. Operator prepares an unsigned tx (paid by the Owner's address)
+POST /tenants/:id/provision  { "ownerAddress": "addr_test1…", "parameters": { … } }
+# 2. Owner signs the returned `unsignedTx` with CIP-30 `signTx`
+# 3. Operator submits the signed bytes
+POST /tenants/:id/submit     { "step": "settings|wallet", "tx": "<signed CBOR>" }
+```
+
+Provisioning is resumable: it creates the git-tracked deployment record, derives
+the signless steps (spenders, receipt), and advances one transaction step at a
+time (`settings` → `wallet` → `done`). The Owner address must hash to the
+tenant's owner key hash, and the Owner is forced to be the treasury admin and a
+member, so the prepared tx needs their signature. No tenant key is stored
+server-side.
+
 Reports are cache-first. A `GET` on an empty cache lazily fills from the chain;
 `POST /tenants/:id/reports/:type/refresh` forces a re-read. The chain source uses
 the browser-safe reads in `@fiscus/core` with a Mesh provider resolved from the
