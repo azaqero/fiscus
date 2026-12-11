@@ -22,6 +22,7 @@ import {
   serializePerson,
 } from "./directory.js";
 import { toCsv } from "./export.js";
+import { toPdf } from "./pdf.js";
 import { prepareProvision, ProvisionError, submitProvision, type ProvisionParameters } from "./provision.js";
 import { requireCapability } from "./rbac.js";
 import { assignRole, listRoles, revokeRole, RoleError } from "./rolesAdmin.js";
@@ -474,6 +475,14 @@ app.get("/tenants/:id/reports/:type/export", async (c) => {
   }
   const { events, asOf: synced } = await reportInput(id);
   const report = buildReport(type, events, synced);
+
+  if (c.req.query("format") === "pdf") {
+    const bytes = await toPdf(report);
+    c.header("content-type", "application/pdf");
+    c.header("content-disposition", `attachment; filename="${type}.pdf"`);
+    return c.body(bytes as unknown as ArrayBuffer);
+  }
+
   c.header("content-type", "text/csv; charset=utf-8");
   c.header("content-disposition", `attachment; filename="${type}.csv"`);
   return c.body(toCsv(report));
