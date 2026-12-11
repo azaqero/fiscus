@@ -47,7 +47,7 @@ export default function Login() {
 
   if (wallets.length === 0) {
     return (
-      <div className="empty" style={{ marginTop: 18 }}>
+      <div className="empty empty-spaced">
         No CIP-30 wallet detected. Install a Cardano wallet (e.g. Eternl) and
         reload this page.
       </div>
@@ -55,23 +55,18 @@ export default function Login() {
   }
 
   return (
-    <div style={{ marginTop: 18 }}>
-      <ul style={{ listStyle: "none", padding: 0, display: "grid", gap: 8 }}>
+    <div className="login-list">
+      <ul className="wallet-list">
         {wallets.map((w) => (
           <li key={w.name}>
-            <button
-              type="button"
-              onClick={() => connect(w.name)}
-              disabled={busy}
-              style={{ width: "100%" }}
-            >
+            <button type="button" onClick={() => connect(w.name)} disabled={busy}>
               {busy ? "Connecting…" : `Sign in with ${w.name}`}
             </button>
           </li>
         ))}
       </ul>
       {error && (
-        <p className="error small" role="alert" style={{ marginTop: 12 }}>
+        <p className="error small login-error" role="alert">
           {error}
         </p>
       )}

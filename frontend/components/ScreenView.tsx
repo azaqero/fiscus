@@ -184,7 +184,7 @@ export default function ScreenView({ screen }: { screen: ScreenKey }) {
           </p>
         </header>
         <div className="empty">
-          <p style={{ marginTop: 0 }}>
+          <p>
             Connect a Blockfrost-compatible provider to read the chain. The URL stays in
             your browser.
           </p>
@@ -242,8 +242,8 @@ export default function ScreenView({ screen }: { screen: ScreenKey }) {
       reconnecting ? (
         <p className="hint">Reconnecting your wallet…</p>
       ) : installed.length > 0 ? (
-        <div style={{ marginBottom: 14 }}>
-          <p className="row" style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: 0 }}>
+        <div className="connect-bar">
+          <p className="row">
             {installed.map((candidate) => (
               <button
                 key={candidate.name}
@@ -303,22 +303,22 @@ export default function ScreenView({ screen }: { screen: ScreenKey }) {
             <span className="eyebrow">Treasury policy</span>
             <span className="nft">{tokenName || "—"}</span>
           </div>
-          <dl style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "6px 18px", margin: 0 }}>
+          <dl className="kv-list">
             <dt className="muted">M-of-N</dt>
-            <dd style={{ margin: 0 }}>
+            <dd>
               {deployment.parameters.threshold} of {deployment.parameters.members.length}
             </dd>
             <dt className="muted">Period cap</dt>
-            <dd style={{ margin: 0 }}>
+            <dd>
               {formatAda(deployment.parameters.capLovelace)} /{" "}
               {Math.round(deployment.parameters.intervalMs / 60_000)} min
             </dd>
             <dt className="muted">Categories</dt>
-            <dd style={{ margin: 0 }}>{deployment.parameters.categories.join(", ")}</dd>
+            <dd>{deployment.parameters.categories.join(", ")}</dd>
             <dt className="muted">Allowlist</dt>
-            <dd style={{ margin: 0 }}>{deployment.parameters.allowlist.length} recipients</dd>
+            <dd>{deployment.parameters.allowlist.length} recipients</dd>
             <dt className="muted">Apply delay</dt>
-            <dd style={{ margin: 0 }}>{deployment.parameters.applyDelayMs} ms</dd>
+            <dd>{deployment.parameters.applyDelayMs} ms</dd>
           </dl>
           <p className="hint">Policy changes are admin-only and run through the CLI.</p>
         </section>
@@ -454,7 +454,7 @@ export default function ScreenView({ screen }: { screen: ScreenKey }) {
             <div className="balance-big">{balance ? formatAda(balance.quantity) : "—"}</div>
             <div className="deposit">
               {wallet ? (
-                <div className="row" style={{ display: "flex", gap: 8 }}>
+                <div className="row">
                   <input
                     value={depositAmount}
                     onChange={(event) => setDepositAmount(event.target.value)}

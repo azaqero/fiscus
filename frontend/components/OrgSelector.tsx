@@ -29,7 +29,7 @@ export default function OrgSelector() {
   }
 
   return (
-    <label style={{ display: "grid", gap: 4, fontSize: 12 }}>
+    <label className="org-select">
       Workspace
       <select
         value={session.activeTenant ?? ""}

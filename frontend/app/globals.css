@@ -738,6 +738,71 @@ input.grow {
   }
 }
 
+/* --- small composition helpers ------------------------------------------- */
+.wordmark {
+  display: block;
+}
+
+.org-select {
+  display: grid;
+  gap: 6px;
+  font-size: var(--fs-xs);
+}
+
+.org-select select {
+  width: 100%;
+}
+
+.connect-bar {
+  margin-bottom: 14px;
+}
+
+.connect-bar .row {
+  margin: 0;
+}
+
+.kv-list {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 18px;
+  margin: 0;
+}
+
+.kv-list dd {
+  margin: 0;
+}
+
+.empty p {
+  margin: 0 0 12px;
+}
+
+.empty-spaced {
+  margin-top: 18px;
+}
+
+.login-list {
+  margin-top: 18px;
+}
+
+.wallet-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.wallet-list button {
+  width: 100%;
+}
+
+.login-error {
+  margin-top: 12px;
+}
+
+.tx-error {
+  margin: 0;
+}
+
 /* --- progressive disclosure: signers -------------------------------------- */
 .member summary {
   list-style: none;
@@ -749,6 +814,19 @@ input.grow {
 
 .member summary::-webkit-details-marker {
   display: none;
+}
+
+.member summary::after {
+  content: "›";
+  color: #6f7f9a;
+  font-size: 14px;
+  line-height: 1;
+  transform: rotate(90deg);
+  transition: transform 0.15s ease;
+}
+
+.member[open] summary::after {
+  transform: rotate(-90deg);
 }
 
 .member[open] {

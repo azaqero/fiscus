@@ -54,7 +54,7 @@ export default function TxPanel({
       </div>
 
       {tx.phase === "error" ? (
-        <p className="error small" style={{ margin: 0 }}>
+        <p className="error small tx-error">
           {tx.error}
         </p>
       ) : (
