@@ -101,6 +101,7 @@ controls.
 | **Funding** (deposit into treasury) | — | ✏\*\* | — | — | 👁 | ✏ | — | — |
 | **My payments** (self-service claim) | — | — | — | — | — | — | ✏ | — |
 | **Receipts / audit trail** | — | 👁 | 👁 | 👁 | 👁 | 👁 | ◐ | 👁 |
+| **Reports** (payroll, grants, budget, cashflow, audit; CSV + PDF) | — | 👁 | 👁 | 👁 | 👁 | 👁 | — | 👁 |
 
 `✏\*` = only if the Owner is also a Signer. `✏\*\*` = top-up of its own treasury.
 

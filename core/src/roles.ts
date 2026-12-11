@@ -25,6 +25,7 @@ export const SCREENS = [
   "funding",
   "my-payments",
   "receipts",
+  "reports",
 ] as const;
 export type ScreenKey = (typeof SCREENS)[number];
 
@@ -43,6 +44,7 @@ export const UI_VISIBILITY: Record<Role, RolePermissions> = {
     streams: "read",
     payments: "read",
     receipts: "read",
+    reports: "read",
   },
   signer: {
     settings: "read",
@@ -50,6 +52,7 @@ export const UI_VISIBILITY: Record<Role, RolePermissions> = {
     payments: "read",
     approvals: "edit",
     receipts: "read",
+    reports: "read",
   },
   payroll: {
     settings: "read",
@@ -57,6 +60,7 @@ export const UI_VISIBILITY: Record<Role, RolePermissions> = {
     payroll: "edit",
     streams: "edit",
     receipts: "read",
+    reports: "read",
   },
   treasurer: {
     settings: "read",
@@ -66,11 +70,13 @@ export const UI_VISIBILITY: Record<Role, RolePermissions> = {
     payments: "edit",
     funding: "read",
     receipts: "read",
+    reports: "read",
   },
   funder: {
     treasury: "read",
     funding: "edit",
     receipts: "read",
+    reports: "read",
   },
   beneficiary: {
     streams: "own",
@@ -84,6 +90,7 @@ export const UI_VISIBILITY: Record<Role, RolePermissions> = {
     streams: "read",
     payments: "read",
     receipts: "read",
+    reports: "read",
   },
 };
 
