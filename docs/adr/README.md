@@ -18,9 +18,10 @@ rewriting history (supersede old ones explicitly).
 | [0007](0007-accounting-model.md) | Accounting model: per-source cap and enforced categories | Accepted |
 | [0008](0008-bonus-payouts.md) | Bonus payouts: category now, dedicated pot later | Accepted (category); pot deferred |
 | [0009](0009-multi-tenant-deployments.md) | Multi-tenant: one codebase, one deployment per customer | Accepted (design) |
-| [0010](0010-frontend-dapp.md) | Frontend dApp: local-first Next.js, CIP-30 read + claim + deposit + demo runner | Accepted |
+| [0010](0010-frontend-dapp.md) | Frontend dApp: local-first Next.js, CIP-30 read + claim + deposit | Accepted (demo runner retired) |
 | [0011](0011-platform-backend.md) | Platform operator backend: Hono, CIP-30 auth, RBAC, directory | Accepted (onboarding pending) |
 | [0012](0012-postgres-for-platform.md) | PostgreSQL + Drizzle ORM for the platform backend | Accepted |
+| [0013](0013-wallet-connect-vs-sign-in.md) | Wallet connect vs sign-in: two mechanisms, one entry point | Accepted |
 
 ## Convention
 

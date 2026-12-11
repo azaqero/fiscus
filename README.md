@@ -79,6 +79,16 @@ once. The CLI (`off-chain/src/operations.ts`), the frontend
 only the signer/submitter differs (MeshWallet vs CIP-30 BrowserWallet). Admin
 operations that need a secret stay Node-only in `off-chain/src/operations.ts`.
 
+## Frontend auth (connect vs. sign-in)
+
+The public page and the workspace use the wallet differently. **Connect** only
+asks the extension for the address so the page can read the chain and sign
+transactions; it creates no session and is lost on reload. **Sign in** additionally
+signs a nonce (`signData`) so the platform backend can prove key ownership and
+return your roles and tenant; `/app` is unreachable without it. The rule of thumb:
+connect = local signing permission, sign in = authenticated workspace. Full
+rationale and the rejected alternatives: [ADR-0013](docs/adr/0013-wallet-connect-vs-sign-in.md).
+
 ## Platform backend (`platform/`)
 
 A **Hono** service for the Platform Operator: tenant provisioning/lifecycle,

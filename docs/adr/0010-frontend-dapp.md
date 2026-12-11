@@ -1,6 +1,6 @@
 # ADR-0010 — Frontend dApp: local-first Next.js (server), CIP-30 read + claim + deposit + demo runner
 
-- Status: Accepted
+- Status: Accepted (demo runner retired — the frontend is the demo surface)
 - Date: 2026-12-10
 - Deciders: team (hackathon)
 
