@@ -31,7 +31,7 @@ export default function Login() {
       const wallet = await BrowserWallet.enable(name);
       const address = await wallet.getChangeAddress();
       const { nonce } = await api.nonce();
-      const signature = await wallet.signData(address, nonce);
+      const signature = await wallet.signData(nonce, address);
       const result = await api.login({ nonce, signature, address });
       await refresh();
       router.push(landingPath(result.roles as Role[]));

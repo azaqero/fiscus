@@ -145,7 +145,7 @@ export default function ProductApp() {
     try {
       const address = await instance.getChangeAddress();
       const { nonce } = await api.nonce();
-      const signature = await instance.signData(address, nonce);
+      const signature = await instance.signData(nonce, address);
       const result = await api.login({ nonce, signature, address });
       await refreshSession();
       setStatus({ kind: "ok", message: "Signed in." });
