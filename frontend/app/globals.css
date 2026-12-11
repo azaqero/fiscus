@@ -420,9 +420,6 @@ input.grow {
   font-size: 12px;
   color: var(--ink-dim);
 }
-.foot-link { color: var(--ink-dim); text-decoration: none; }
-.foot-link:hover { color: var(--ink); }
-
 /* onboarding */
 .onboarding {
   max-width: 620px;

@@ -29,15 +29,21 @@ permission, the other proves key ownership to a backend.
    The signature proves ownership of the key; the backend answers with the
    session, the role set and the active tenant. Without it, `/app` redirects to
    `/login`.
-3. **Keep both mechanisms, unify the entry point.** `WorkspaceLink` reads the
-   session and renders "Go to your workspace" when signed in, "Sign in to your
-   workspace" otherwise. The label must never claim a state the user is not in.
+3. **Keep both mechanisms, unify the entry point.** `WalletAuthAction` is the
+   single button, with three states: "Connect wallet" (not connected),
+   "Enter workspace" (connected, no session — it chains `signData` + login in
+   place and routes to the role screen), and "Go to your workspace" / link
+   (signed in, via `WorkspaceLink`). The label must never claim a state the user
+   is not in, and the second wallet prompt appears only when the user asks for
+   the workspace.
 4. **Never authorize by address alone.** An extension can report any address; only
    a signature proves the user controls the key.
 
 ## Consequences
 
 - The public page remains usable with no backend and no signature prompt.
+- The second prompt is deferred: read-only visitors never see it, and a connected
+  visitor signs in without leaving the public page.
 - Entering the workspace costs a second wallet prompt (enable, then sign message).
   This is the standard CIP-30 flow and is expected.
 - Role-scoped UI is unreachable without a valid backend session.

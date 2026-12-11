@@ -86,8 +86,10 @@ asks the extension for the address so the page can read the chain and sign
 transactions; it creates no session and is lost on reload. **Sign in** additionally
 signs a nonce (`signData`) so the platform backend can prove key ownership and
 return your roles and tenant; `/app` is unreachable without it. The rule of thumb:
-connect = local signing permission, sign in = authenticated workspace. Full
-rationale and the rejected alternatives: [ADR-0013](docs/adr/0013-wallet-connect-vs-sign-in.md).
+connect = local signing permission, sign in = authenticated workspace. The
+masthead exposes one button that walks those states in place ("Connect wallet" →
+"Enter workspace" → "Go to your workspace"). Full rationale and the rejected
+alternatives: [ADR-0013](docs/adr/0013-wallet-connect-vs-sign-in.md).
 
 ## Platform backend (`platform/`)
 

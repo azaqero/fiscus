@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { BrowserWallet, TxBuilder, type Asset } from "@meshsdk/core";
+import type { Role as CoreRole } from "@fiscus/core";
 import {
   assertProviderReachable,
   buildClaimParts,
@@ -19,7 +21,10 @@ import {
   type VestingStream,
 } from "@/lib/chain";
 import { loadDeployment, type Deployment } from "@/lib/deployment";
-import WorkspaceLink from "@/components/WorkspaceLink";
+import { api } from "@/lib/api";
+import { landingPath } from "@/lib/auth/roles";
+import { useSession } from "@/lib/auth/session";
+import WalletAuthAction from "@/components/WalletAuthAction";
 import {
   Copy,
   explorerBase,
@@ -34,6 +39,8 @@ type Role = "treasury" | "auditor" | "beneficiary" | "visitor";
 type Status = { kind: "idle" | "busy" | "ok" | "error"; message?: string };
 
 export default function ProductApp() {
+  const router = useRouter();
+  const { refresh: refreshSession } = useSession();
   const [deployment, setDeployment] = useState<Deployment | null>(null);
   const [providerUrl, setProviderUrl] = useState("");
   const [providerOpen, setProviderOpen] = useState(false);
@@ -128,6 +135,25 @@ export default function ProductApp() {
     },
     [refresh],
   );
+
+  // Connect already granted local signing; entering the workspace adds the
+  // backend identity proof (signature over a nonce) and lands on the role screen.
+  const enterWorkspace = useCallback(async () => {
+    const instance = walletRef.current;
+    if (!instance) return;
+    setStatus({ kind: "busy", message: "Signing you in…" });
+    try {
+      const address = await instance.getChangeAddress();
+      const { nonce } = await api.nonce();
+      const signature = await instance.signData(address, nonce);
+      const result = await api.login({ nonce, signature, address });
+      await refreshSession();
+      setStatus({ kind: "ok", message: "Signed in." });
+      router.push(landingPath(result.roles as CoreRole[]));
+    } catch (e) {
+      setStatus({ kind: "error", message: (e as Error).message });
+    }
+  }, [refreshSession, router]);
 
   const saveProvider = useCallback(() => {
     saveProviderUrl(providerUrl);
@@ -242,18 +268,20 @@ export default function ProductApp() {
         </div>
         <div className="masthead-right">
           <span className={`net ${deployment.network}`}>{deployment.network}</span>
-          {wallet ? (
+          {wallet && (
             <span className="wallet-chip" title={wallet.address}>
               <span className="dot" /> {short(wallet.address, 6, 4)}
             </span>
-          ) : (
-            installed[0] && (
-              <button className="ghost" onClick={() => connect(installed[0]!.name)}>
-                Connect wallet
-              </button>
-            )
           )}
-          <WorkspaceLink className="ghost" compact />
+          <WalletAuthAction
+            className="ghost"
+            compact
+            connected={Boolean(wallet)}
+            available={installed.length > 0}
+            busy={status.kind === "busy"}
+            onConnect={() => installed[0] && void connect(installed[0].name)}
+            onEnter={() => void enterWorkspace()}
+          />
           <button className="ghost" onClick={() => setProviderOpen((v) => !v)} aria-label="Provider settings">
             ⚙
           </button>
@@ -359,7 +387,6 @@ export default function ProductApp() {
 
       <footer className="foot">
         <span>{status.message || "All amounts are on-chain."}</span>
-        <WorkspaceLink className="foot-link" />
       </footer>
     </div>
   );
