@@ -116,11 +116,15 @@ export async function fetchTreasuryBalance(
   }));
 }
 
-/** Streams at the shared vesting address whose beneficiary is `keyHash`. */
+/**
+ * Streams at the shared vesting address. With `keyHash`, only streams whose
+ * beneficiary is that key are returned; without it, every stream is returned
+ * (the vesting script is unparameterised, so callers must scope by tenant).
+ */
 export async function fetchVestingStreams(
   provider: AddressUtxoProvider,
   deployment: Deployment,
-  keyHash: string,
+  keyHash?: string,
 ): Promise<VestingStream[]> {
   const networkId = deployment.network === "mainnet" ? 1 : 0;
   const address = vestingAddressFor(networkId);
@@ -137,7 +141,7 @@ export async function fetchVestingStreams(
       continue;
     }
     const beneficiary = datum.beneficiary as unknown as { kind: string; hash: string };
-    if (beneficiary.kind !== "key" || beneficiary.hash !== keyHash) continue;
+    if (keyHash && (beneficiary.kind !== "key" || beneficiary.hash !== keyHash)) continue;
     const vested = vestedLovelace(datum, now);
     const remaining = remainingLovelace(datum, now);
     const total = lovelaceOf(u);

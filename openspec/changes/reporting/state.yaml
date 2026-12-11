@@ -15,4 +15,4 @@ notes:
   - data: cache-first projection (chain is source of truth; DB cache lazy-fill + forced refresh)
   - review workload: high (~650-950 lines); chained PRs recommended; stacked-to-main
   - chain reads via core/ (@fiscus/chain-core) from Change A PR0
-  - progress: chain cache (events, idempotent upsert, as-of), reports (audit/cashflow/payroll/grants/budget) with role scoping, CSV export; chain source + PDF pending
+  - progress: chain cache (events, idempotent upsert, as-of), reports (audit/cashflow/payroll/grants/budget) with role scoping, CSV export; real chain source wired (setChainSource -> @fiscus/core receipts + tenant-scoped streams; lazy fill on miss, forced refresh); report kinds de-duplicated (audit=receipts, payroll/grants/cashflow/budget=streams); PDF pending

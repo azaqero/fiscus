@@ -41,14 +41,26 @@ function categoryFilter(type: ReportType): string | null {
   return null;
 }
 
+/**
+ * Pick the cached artifacts each report is built from. Receipts prove every
+ * outflow but only carry the receipt UTxO's value, while streams carry the
+ * funded amount; mixing both would double-count a stream's funding.
+ */
+function selectEvents(type: ReportType, events: ChainEvent[]): ChainEvent[] {
+  if (type === "audit") return events.filter((e) => e.kind === "receipt");
+  const category = categoryFilter(type);
+  return events.filter(
+    (e) => e.kind === "stream" && (category === null || e.category === category),
+  );
+}
+
 /** Build a report from cached events. Totals are integer strings per asset. */
 export function buildReport(
   type: ReportType,
   events: ChainEvent[],
   asOf: { slot: number | null; syncedAt: string | null },
 ): Report {
-  const category = categoryFilter(type);
-  const selected = category ? events.filter((e) => e.category === category) : events;
+  const selected = selectEvents(type, events);
 
   const totals = new Map<string, bigint>();
   for (const e of selected) {

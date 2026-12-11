@@ -94,9 +94,20 @@ PLATFORM_BACKEND=1 PLATFORM_DB_URL=postgres://fiscus:fiscus@localhost:5432/fiscu
 ```
 
 Endpoints: `/auth/nonce`, `/auth/login`, `/auth/logout`, `/me`, `/tenants[...]`,
-`/tenants/:id/directory`. **Two-phase onboarding** (operator builds an unsigned
-tx, the Owner signs with a CIP-30 wallet) is planned; the role source of truth is
-the DB, with an on-chain mirror documented as a future (**hybrid**) option.
+`/tenants/:id/directory`, `/tenants/:id/reports[...]`. **Two-phase onboarding**
+(operator builds an unsigned tx, the Owner signs with a CIP-30 wallet) is planned;
+the role source of truth is the DB, with an on-chain mirror documented as a
+future (**hybrid**) option.
+
+Reports are cache-first. A `GET` on an empty cache lazily fills from the chain;
+`POST /tenants/:id/reports/:type/refresh` forces a re-read. The chain source uses
+the browser-safe reads in `@fiscus/core` with a Mesh provider resolved from the
+shared `.env` seam: `INDEXER_URL` (local devnet) or `DEMETER_API_KEY` +
+`CARDANO_NETWORK` (Demeter). Each tenant's deployment record is read from
+`PLATFORM_DEPLOYMENTS_DIR` (or `deployments/`); auditor receipts become `receipt`
+events and vesting streams funded by the tenant's treasury become `stream`
+events. Without a provider the report endpoints stay read-only/cached and the
+refresh endpoint returns `501`.
 
 ## Admin operations
 

@@ -48,8 +48,9 @@ describe("reports", () => {
     expect(report.totals.lovelace).toBe("350");
   });
 
-  it("filters payroll category", () => {
-    const report = buildReport("payroll", events, { slot: 1, syncedAt: "x" });
+  it("filters payroll streams by category", () => {
+    const stream = { ...event, txHash: "s1", kind: "stream", amount: "100", category: "payroll" };
+    const report = buildReport("payroll", [stream], { slot: 1, syncedAt: "x" });
     expect(report.rows).toHaveLength(1);
     expect(report.totals.lovelace).toBe("100");
   });

@@ -10,6 +10,7 @@ import { createNonceStore } from "./auth/nonce.js";
 import { AuthError, AuthService } from "./auth/service.js";
 import { createSessionStore } from "./auth/session.js";
 import { asOf, type ChainSource, listEvents, refreshFromSource } from "./cache.js";
+import { ChainSourceError, createChainSource } from "./chainSource.js";
 import { loadConfig } from "./config.js";
 import { applyMigrations, createDb, createPool } from "./db/client.js";
 import {
@@ -291,6 +292,27 @@ export function setChainSource(source: ChainSource): void {
   chainSource = source;
 }
 
+const configuredChainSource = createChainSource({ db });
+if (configuredChainSource) setChainSource(configuredChainSource);
+
+/**
+ * Cache-first report input: serve cached events, and lazily fill from the
+ * chain on a miss. A chain failure keeps the cached view instead of failing
+ * the report; the explicit refresh endpoint surfaces the error.
+ */
+async function reportInput(tenantId: string) {
+  let events = await listEvents(db, tenantId);
+  if (events.length === 0 && chainSource) {
+    try {
+      await refreshFromSource(db, tenantId, chainSource);
+      events = await listEvents(db, tenantId);
+    } catch {
+      // No deployment / provider unavailable: the report stays empty.
+    }
+  }
+  return { events, asOf: await asOf(db, tenantId) };
+}
+
 function isReportType(value: string): value is ReportType {
   return (REPORT_TYPES as readonly string[]).includes(value);
 }
@@ -312,8 +334,8 @@ app.get("/tenants/:id/reports/:type", async (c) => {
   if (!isReportType(type) || !canAccessReport(session.roles, type)) {
     return c.json({ error: "forbidden" }, 403);
   }
-  const report = buildReport(type, await listEvents(db, id), await asOf(db, id));
-  return c.json(report);
+  const input = await reportInput(id);
+  return c.json(buildReport(type, input.events, input.asOf));
 });
 
 app.get("/tenants/:id/reports/:type/export", async (c) => {
@@ -325,7 +347,8 @@ app.get("/tenants/:id/reports/:type/export", async (c) => {
   if (!isReportType(type) || !canAccessReport(session.roles, type)) {
     return c.json({ error: "forbidden" }, 403);
   }
-  const report = buildReport(type, await listEvents(db, id), await asOf(db, id));
+  const { events, asOf: synced } = await reportInput(id);
+  const report = buildReport(type, events, synced);
   c.header("content-type", "text/csv; charset=utf-8");
   c.header("content-disposition", `attachment; filename="${type}.csv"`);
   return c.body(toCsv(report));
@@ -337,8 +360,13 @@ app.post("/tenants/:id/reports/:type/refresh", async (c) => {
   if (!session) return c.json({ error: "unauthorized" }, 401);
   if (session.activeTenant !== id) return c.json({ error: "forbidden" }, 403);
   if (!chainSource) return c.json({ error: "chain_source_not_configured" }, 501);
-  const updated = await refreshFromSource(db, id, chainSource);
-  return c.json({ updated });
+  try {
+    const updated = await refreshFromSource(db, id, chainSource);
+    return c.json({ updated });
+  } catch (error) {
+    if (error instanceof ChainSourceError) return c.json({ error: error.message }, error.status);
+    throw error;
+  }
 });
 
 // Provisioning (two-phase onboarding) lands later.
