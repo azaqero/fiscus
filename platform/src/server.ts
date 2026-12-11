@@ -7,8 +7,22 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { createNonceStore } from "./auth/nonce.js";
 import { AuthError, AuthService } from "./auth/service.js";
 import { createSessionStore } from "./auth/session.js";
+import {
+  asOf,
+  type ChainSource,
+  listEvents,
+  refreshFromSource,
+} from "./cache.js";
 import { loadConfig } from "./config.js";
 import { applySchema, createPool } from "./db/client.js";
+import { toCsv } from "./export.js";
+import {
+  allowedReports,
+  buildReport,
+  canAccessReport,
+  REPORT_TYPES,
+  type ReportType,
+} from "./reports.js";
 import {
   addAddress,
   createPerson,
@@ -265,7 +279,65 @@ app.post("/tenants/:id/directory/:personId/addresses", async (c) => {
   }
 });
 
-// Provisioning (two-phase onboarding) and report routes land later.
+// --- Reports (cache-first; role-scoped) ---
+
+let chainSource: ChainSource | null = null;
+/** Wire a chain source before enabling refresh (uses @fiscus/core reads). */
+export function setChainSource(source: ChainSource): void {
+  chainSource = source;
+}
+
+function isReportType(value: string): value is ReportType {
+  return (REPORT_TYPES as readonly string[]).includes(value);
+}
+
+app.get("/tenants/:id/reports", async (c) => {
+  const session = sessionOf(c);
+  const id = c.req.param("id");
+  if (!session) return c.json({ error: "unauthorized" }, 401);
+  if (session.activeTenant !== id) return c.json({ error: "forbidden" }, 403);
+  return c.json({ allowed: allowedReports(session.roles) });
+});
+
+app.get("/tenants/:id/reports/:type", async (c) => {
+  const session = sessionOf(c);
+  const id = c.req.param("id");
+  if (!session) return c.json({ error: "unauthorized" }, 401);
+  if (session.activeTenant !== id) return c.json({ error: "forbidden" }, 403);
+  const type = c.req.param("type");
+  if (!isReportType(type) || !canAccessReport(session.roles, type)) {
+    return c.json({ error: "forbidden" }, 403);
+  }
+  const report = buildReport(type, await listEvents(pool, id), await asOf(pool, id));
+  return c.json(report);
+});
+
+app.get("/tenants/:id/reports/:type/export", async (c) => {
+  const session = sessionOf(c);
+  const id = c.req.param("id");
+  if (!session) return c.json({ error: "unauthorized" }, 401);
+  if (session.activeTenant !== id) return c.json({ error: "forbidden" }, 403);
+  const type = c.req.param("type");
+  if (!isReportType(type) || !canAccessReport(session.roles, type)) {
+    return c.json({ error: "forbidden" }, 403);
+  }
+  const report = buildReport(type, await listEvents(pool, id), await asOf(pool, id));
+  c.header("content-type", "text/csv; charset=utf-8");
+  c.header("content-disposition", `attachment; filename="${type}.csv"`);
+  return c.body(toCsv(report));
+});
+
+app.post("/tenants/:id/reports/:type/refresh", async (c) => {
+  const session = sessionOf(c);
+  const id = c.req.param("id");
+  if (!session) return c.json({ error: "unauthorized" }, 401);
+  if (session.activeTenant !== id) return c.json({ error: "forbidden" }, 403);
+  if (!chainSource) return c.json({ error: "chain_source_not_configured" }, 501);
+  const updated = await refreshFromSource(pool, id, chainSource);
+  return c.json({ updated });
+});
+
+// Provisioning (two-phase onboarding) lands later.
 
 async function main(): Promise<void> {
   await applySchema(pool);

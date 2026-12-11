@@ -71,6 +71,36 @@ CREATE INDEX IF NOT EXISTS idx_directory_people_tenant
   ON directory_people (tenant_id);
 CREATE INDEX IF NOT EXISTS idx_audit_log_tenant
   ON audit_log (tenant_id, at);
+
+CREATE TABLE IF NOT EXISTS chain_events (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  tx_hash TEXT NOT NULL,
+  output_index INTEGER NOT NULL,
+  kind TEXT NOT NULL,
+  address TEXT,
+  category TEXT,
+  amount TEXT NOT NULL,
+  asset_unit TEXT NOT NULL,
+  slot INTEGER,
+  block_time TIMESTAMPTZ,
+  source TEXT NOT NULL DEFAULT 'chain',
+  last_synced_at TIMESTAMPTZ NOT NULL,
+  UNIQUE (tenant_id, tx_hash, output_index)
+);
+
+CREATE TABLE IF NOT EXISTS cache_state (
+  tenant_id TEXT NOT NULL,
+  key TEXT NOT NULL,
+  value_json TEXT,
+  slot INTEGER,
+  last_synced_at TIMESTAMPTZ NOT NULL,
+  ttl_ms INTEGER,
+  PRIMARY KEY (tenant_id, key)
+);
+
+CREATE INDEX IF NOT EXISTS idx_chain_events_tenant
+  ON chain_events (tenant_id, slot);
 `;
 
 export interface OperatorRow {
