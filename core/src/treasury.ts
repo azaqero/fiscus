@@ -8,6 +8,7 @@
 import {
   applyParamsToScript,
   deserializeDatum,
+  guard,
   mConStr0,
   output,
   resolveScriptHash,
@@ -58,6 +59,8 @@ export interface CredentialLike {
 export function networkIdOf(deployment: Deployment): 0 | 1 {
   return deployment.network === "mainnet" ? 1 : 0;
 }
+
+export { SETTINGS_TOKEN_NAME };
 
 // ----------------------------- scripts ---------------------------------------
 
@@ -212,6 +215,30 @@ export function walletConfig(deployment: Deployment): WalletConfig {
 // ----------------------------- mint/params -----------------------------------
 
 /** Compile-time parameters of the receipt policy for this deployment. */
+/** The delegated spender scripts with their on-chain addresses. */
+export function spenderDeploymentScripts(deployment: Deployment): {
+  periodLimit: { scriptHash: string; address: string };
+  allowlist: { scriptHash: string; address: string };
+} {
+  const scripts = spenderScriptsFor(deployment);
+  const networkId = networkIdOf(deployment);
+  return {
+    periodLimit: {
+      scriptHash: scripts.periodLimitHash,
+      address: withdrawalScriptAddress(scripts.periodLimit, networkId),
+    },
+    allowlist: {
+      scriptHash: scripts.allowlistHash,
+      address: withdrawalScriptAddress(scripts.allowlist, networkId),
+    },
+  };
+}
+
+/** Policy id of the Settings instance (seed + admin parameters). */
+export function settingsPolicyIdFor(deployment: Deployment): string {
+  return resolveScriptHash(settingsScriptFor(deployment).code, "V3");
+}
+
 export function receiptParamsFor(deployment: Deployment): ReceiptParams {
   return {
     treasuryScriptHash: walletScriptHashFor(deployment),
@@ -431,3 +458,18 @@ export function spendParts(options: SpendOptions): PartEntry[] {
 
 export { walletUpdatePermissionsParts, walletCloseParts };
 export { settingsAddressFor as settingsAddress, walletAddressFor as walletAddress };
+
+/**
+ * Onboarding mint parts for the treasury NFT: the wallet mint plus the admin's
+ * required signature. Used by the two-phase provisioning flow, where the Owner
+ * (the admin) signs the prepared transaction.
+ */
+export function walletMintPartsForOnboarding(
+  deployment: Deployment,
+  seedUtxo: UTxO,
+): PartEntry[] {
+  return [
+    ...walletMintPartsFor(deployment, seedUtxo),
+    guard.pubKey({ keyHash: deployment.parameters.admin }),
+  ];
+}
