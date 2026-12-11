@@ -1,58 +1,90 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 
 import OrgSelector from "@/components/OrgSelector";
-import { screenPath, sectionsFor } from "@/lib/auth/roles";
+import { SCREEN_META, screenGroups, screenPath } from "@/lib/auth/roles";
 import { useSession } from "@/lib/auth/session";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
-  const { session, loading } = useSession();
+  const { session, loading, logout } = useSession();
   const router = useRouter();
+  const pathname = usePathname();
+  const [signingOut, setSigningOut] = useState(false);
 
   useEffect(() => {
     if (!loading && !session) router.replace("/login");
   }, [loading, session, router]);
 
-  if (loading) return <p style={{ padding: 24 }}>Loading…</p>;
+  if (loading) {
+    return (
+      <div className="loading-screen" role="status">
+        Loading your workspace…
+      </div>
+    );
+  }
   if (!session) return null;
 
-  const sections = sectionsFor(session.roles);
+  const groups = screenGroups(session.roles);
+  const tenant = session.tenants.find((t) => t.id === session.activeTenant) ?? null;
+
+  async function signOut() {
+    setSigningOut(true);
+    await logout();
+    router.replace("/login");
+  }
 
   return (
-    <div style={{ display: "flex", minHeight: "100vh" }}>
-      <nav
-        style={{
-          width: 210,
-          padding: 16,
-          borderRight: "1px solid #e3e3e3",
-          display: "flex",
-          flexDirection: "column",
-          gap: 8,
-        }}
-      >
-        <Link href="/app" style={{ fontWeight: 700, marginBottom: 8 }}>
-          fiscus
+    <div className="app-shell">
+      <aside className="rail">
+        <Link href="/app" className="rail-brand">
+          <span className="logo">FISCUS</span>
+          <span className="logo-sub">treasury control room</span>
         </Link>
+
         <OrgSelector />
-        <Link href="/app" style={{ color: "#666" }}>
-          Home
-        </Link>
-        {sections.map((screen) => (
-          <Link key={screen} href={screenPath(screen)} style={{ textTransform: "capitalize" }}>
-            {screen}
+
+        <nav aria-label="Workspace">
+          <Link
+            href="/app"
+            className="rail-link"
+            aria-current={pathname === "/app" ? "page" : undefined}
+          >
+            Overview
           </Link>
-        ))}
-        <div style={{ marginTop: "auto", fontSize: 12, color: "#666" }}>
-          <div>{session.tenants.find((t) => t.id === session.activeTenant)?.name ?? "no workspace"}</div>
-          <div>
-            {session.kind} · {session.roles.join(", ") || "no roles"}
+          {groups.map(({ group, screens }) => (
+            <div className="rail-group" key={group}>
+              <span className="rail-group-title">{group}</span>
+              {screens.map((screen) => (
+                <Link
+                  key={screen}
+                  href={screenPath(screen)}
+                  className="rail-link"
+                  aria-current={pathname === screenPath(screen) ? "page" : undefined}
+                >
+                  {SCREEN_META[screen].label}
+                </Link>
+              ))}
+            </div>
+          ))}
+        </nav>
+
+        <div className="rail-foot">
+          <div className="rail-user">
+            <span className="eyebrow">{tenant?.name ?? "No workspace"}</span>
+            <span className="small muted">
+              {session.roles.join(" · ") || "no roles"}
+            </span>
           </div>
+          <button className="ghost" onClick={() => void signOut()} disabled={signingOut}>
+            {signingOut ? "Signing out…" : "Sign out"}
+          </button>
         </div>
-      </nav>
-      <main style={{ flex: 1, padding: 24 }}>{children}</main>
+      </aside>
+
+      <main className="main-col">{children}</main>
     </div>
   );
 }

@@ -42,27 +42,36 @@ export default function Login() {
     }
   }
 
+  if (wallets.length === 0) {
+    return (
+      <div className="empty" style={{ marginTop: 18 }}>
+        No CIP-30 wallet detected. Install a Cardano wallet (e.g. Eternl) and
+        reload this page.
+      </div>
+    );
+  }
+
   return (
-    <div style={{ maxWidth: 360 }}>
-      {wallets.length === 0 ? (
-        <p>No CIP-30 wallet detected. Install a Cardano wallet (e.g. Eternl).</p>
-      ) : (
-        <ul style={{ listStyle: "none", padding: 0, display: "grid", gap: 8 }}>
-          {wallets.map((w) => (
-            <li key={w.name}>
-              <button
-                type="button"
-                onClick={() => connect(w.name)}
-                disabled={busy}
-                style={{ width: "100%", padding: "10px 12px", cursor: "pointer" }}
-              >
-                {busy ? "Connecting…" : `Sign in with ${w.name}`}
-              </button>
-            </li>
-          ))}
-        </ul>
+    <div style={{ marginTop: 18 }}>
+      <ul style={{ listStyle: "none", padding: 0, display: "grid", gap: 8 }}>
+        {wallets.map((w) => (
+          <li key={w.name}>
+            <button
+              type="button"
+              onClick={() => connect(w.name)}
+              disabled={busy}
+              style={{ width: "100%" }}
+            >
+              {busy ? "Connecting…" : `Sign in with ${w.name}`}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {error && (
+        <p className="error small" role="alert" style={{ marginTop: 12 }}>
+          {error}
+        </p>
       )}
-      {error && <p style={{ color: "#b00", marginTop: 12 }}>{error}</p>}
     </div>
   );
 }

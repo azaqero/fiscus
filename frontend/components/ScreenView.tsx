@@ -2,6 +2,7 @@
 
 import { BrowserWallet, TxBuilder } from "@meshsdk/core";
 import type { Asset } from "@meshsdk/core";
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
@@ -15,43 +16,22 @@ import {
 import { loadDeployment, type Deployment } from "@/lib/deployment";
 import {
   permissionFor,
+  SCREEN_META,
   type Permission,
   type ScreenKey,
 } from "@/lib/auth/roles";
 import { useSession } from "@/lib/auth/session";
 import { useChainSnapshot } from "@/lib/useChainSnapshot";
+import {
+  explorerBase,
+  hexToText,
+  PeriodBar,
+  ReceiptList,
+  short,
+  StreamList,
+} from "@/components/widgets";
 
 type Status = { kind: "idle" | "busy" | "ok" | "error"; message?: string };
-
-function short(value: string, head = 8, tail = 6): string {
-  if (value.length <= head + tail + 3) return value;
-  return `${value.slice(0, head)}…${value.slice(-tail)}`;
-}
-
-function hexToText(hex: string): string {
-  try {
-    const bytes = new Uint8Array(hex.match(/../g)?.map((b) => parseInt(b, 16)) ?? []);
-    return new TextDecoder().decode(bytes);
-  } catch {
-    return hex;
-  }
-}
-
-function until(ms: number): string {
-  if (!Number.isFinite(ms) || ms <= 0) return "now";
-  const s = Math.floor(ms / 1000);
-  const d = Math.floor(s / 86400);
-  if (d > 0) return `${d}d`;
-  const h = Math.floor((s % 86400) / 3600);
-  if (h > 0) return `${h}h`;
-  return `${Math.max(1, Math.floor((s % 3600) / 60))}m`;
-}
-
-function explorerBase(network: string): string {
-  if (network === "mainnet") return "https://cardanoscan.io";
-  if (network === "preview") return "https://preview.cardanoscan.io";
-  return "https://preprod.cardanoscan.io";
-}
 
 function beneficiaryHash(stream: VestingStream): string | null {
   const beneficiary = stream.datum.beneficiary as unknown as { kind?: string; hash?: string };
@@ -60,129 +40,6 @@ function beneficiaryHash(stream: VestingStream): string | null {
 
 function lovelaceOf(balance: Asset[]): Asset | undefined {
   return balance.find((asset) => asset.unit === "lovelace");
-}
-
-// ------------------------------ widgets --------------------------------------
-
-function PeriodBar({ usage, capLovelace }: { usage: { spent: bigint; cap: bigint; resetAt: number } | null; capLovelace: number }) {
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-  const spent = usage?.spent ?? 0n;
-  const cap = usage?.cap ?? BigInt(capLovelace);
-  const pct = cap > 0n ? Math.min(100, Number((spent * 100n) / cap)) : 0;
-  return (
-    <section className="period-bar" aria-label="Period cap usage">
-      <div className="period-fill" style={{ width: `${pct}%` }} />
-      <div className="period-labels">
-        <span>
-          <strong>{formatAda(spent)}</strong> of {formatAda(cap)} this period
-        </span>
-        <span className="muted">{usage ? `resets in ${until(usage.resetAt - now)}` : "cap state unavailable"}</span>
-      </div>
-    </section>
-  );
-}
-
-function ReceiptList({
-  receipts,
-  explorer,
-  emptyCopy,
-}: {
-  receipts: { txHash: string; outputIndex: number; category: string | null }[];
-  explorer: string;
-  emptyCopy: string;
-}) {
-  if (receipts.length === 0) {
-    return (
-      <div className="empty">
-        <span className="empty-mark">∅</span>
-        {emptyCopy}
-      </div>
-    );
-  }
-  return (
-    <ol className="timeline">
-      {receipts.map((receipt) => (
-        <li key={`${receipt.txHash}#${receipt.outputIndex}`}>
-          <span className={`cat cat-${receipt.category ?? "other"}`}>
-            {receipt.category ?? "receipt"}
-          </span>
-          <a
-            className="mono"
-            href={`${explorer}/transaction/${receipt.txHash}`}
-            target="_blank"
-            rel="noreferrer"
-          >
-            {short(receipt.txHash, 12, 8)}
-          </a>
-          <span className="muted small">#{receipt.outputIndex}</span>
-          <a
-            className="verify-link"
-            href={`${explorer}/transaction/${receipt.txHash}`}
-            target="_blank"
-            rel="noreferrer"
-          >
-            verify ↗
-          </a>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-function StreamList({
-  streams,
-  canClaim,
-  busy,
-  onClaim,
-}: {
-  streams: VestingStream[];
-  canClaim: boolean;
-  busy: boolean;
-  onClaim: (stream: VestingStream) => void;
-}) {
-  if (streams.length === 0) {
-    return (
-      <div className="empty">
-        <span className="empty-mark">∅</span>
-        No vesting streams here yet.
-      </div>
-    );
-  }
-  return (
-    <div className="stream-row">
-      {streams.map((stream) => {
-        const total = stream.remaining + stream.claimable;
-        const pct = total > 0n ? Number((stream.claimable * 100n) / total) : 0;
-        return (
-          <article
-            className="stream"
-            key={`${stream.utxo.input.txHash}#${stream.utxo.input.outputIndex}`}
-          >
-            <div className="stream-top">
-              <span className="stream-amount">{formatAda(stream.claimable)}</span>
-              <span className="muted small">claimable</span>
-            </div>
-            <div className="progress">
-              <div className="progress-fill" style={{ width: `${pct}%` }} />
-            </div>
-            <div className="stream-meta">
-              <span>{pct}% vested</span>
-              <span>{formatAda(stream.remaining)} locked</span>
-            </div>
-            {canClaim && (
-              <button onClick={() => onClaim(stream)} disabled={busy || stream.claimable <= 0n}>
-                Claim
-              </button>
-            )}
-          </article>
-        );
-      })}
-    </div>
-  );
 }
 
 // ------------------------------ screen ---------------------------------------
@@ -310,14 +167,22 @@ export default function ScreenView({ screen }: { screen: ScreenKey }) {
   if (!snapshot.providerUrl) {
     return (
       <div className="app">
-        <h1 style={{ textTransform: "capitalize" }}>{screen}</h1>
-        <p className="role-line">
-          Point the app at a Blockfrost-compatible provider to read the chain. The URL
-          stays in your browser.
-        </p>
-        <div className="row" style={{ display: "flex", gap: 8 }}>
+        <header className="page-head">
+          <div className="crumb">
+            <Link href="/app">Fiscus</Link>
+            <span className="crumb-sep">/</span>
+            <span>{SCREEN_META[screen].group}</span>
+          </div>
+          <h1 className="page-title">{SCREEN_META[screen].label}</h1>
+          <p className="page-sub">
+            Point the app at a Blockfrost-compatible provider to read the chain. The URL
+            stays in your browser.
+          </p>
+        </header>
+        <div className="row">
           <input
             className="grow"
+            aria-label="Chain provider URL"
             placeholder="https://<key>.cardano-preprod.blockfrost-m1.dmtr.host/api/v0"
             value={providerDraft}
             onChange={(event) => setProviderDraft(event.target.value)}
@@ -332,16 +197,29 @@ export default function ScreenView({ screen }: { screen: ScreenKey }) {
   }
 
   if (!tenant) {
-    return <p>No active workspace. Ask an operator to add you to a tenant.</p>;
+    return (
+      <div className="app">
+        <div className="empty">
+          No active workspace. Ask an operator to add you to a tenant.
+        </div>
+      </div>
+    );
   }
 
   if (deploymentError || !deployment) {
     return (
-      <div>
-        <h1 style={{ textTransform: "capitalize" }}>{screen}</h1>
-        <p className="role-line">
-          {deploymentError ?? `Loading the "${tenant.name}" deployment record…`}
-        </p>
+      <div className="app">
+        <header className="page-head">
+          <div className="crumb">
+            <Link href="/app">Fiscus</Link>
+            <span className="crumb-sep">/</span>
+            <span>{SCREEN_META[screen].group}</span>
+          </div>
+          <h1 className="page-title">{SCREEN_META[screen].label}</h1>
+          <p className="page-sub">
+            {deploymentError ?? `Loading the "${tenant.name}" deployment record…`}
+          </p>
+        </header>
       </div>
     );
   }
@@ -378,11 +256,21 @@ export default function ScreenView({ screen }: { screen: ScreenKey }) {
         <section className="position">
           <span className="eyebrow">Platform operator</span>
           <p className="role-line">
-            Tenant lifecycle, directory and reports live in the operator console.
+            You operate the platform: tenant provisioning, the tenant directory and
+            reports. Customer treasuries stay out of this view by design.
           </p>
-          <a className="console-link" href="/console">
-            Open operator console &amp; live demo →
-          </a>
+          <div className="chips">
+            <span className="chip">
+              {session.tenants.length} workspace
+              {session.tenants.length === 1 ? "" : "s"}
+            </span>
+            <span className="chip">tenant lifecycle</span>
+            <span className="chip">reports</span>
+          </div>
+          <p className="hint">
+            Provisioning and tenant updates run through the platform API; this view is
+            read-only.
+          </p>
         </section>
       );
       break;
@@ -588,13 +476,21 @@ export default function ScreenView({ screen }: { screen: ScreenKey }) {
 
   return (
     <div className="app">
-      <h1 style={{ textTransform: "capitalize", marginTop: 0 }}>
-        {screen} <span className="muted small">· {tenant.name}</span>
-      </h1>
-      <p className="muted small">
-        {permission ? `${permission} access` : "no access"} · {deployment.network}
-        {snapshot.loading ? " · reading chain…" : ""}
-      </p>
+      <header className="page-head">
+        <div className="crumb">
+          <Link href="/app">Fiscus</Link>
+          <span className="crumb-sep">/</span>
+          <span>{SCREEN_META[screen].group}</span>
+        </div>
+        <h1 className="page-title">
+          {SCREEN_META[screen].label} <span className="muted small">· {tenant.name}</span>
+        </h1>
+        <div className="chips">
+          <span className="chip">{permission ? `${permission} access` : "no access"}</span>
+          <span className={`net ${deployment.network}`}>{deployment.network}</span>
+          {snapshot.loading && <span className="chip">reading chain…</span>}
+        </div>
+      </header>
       {snapshot.error && (
         <p className="error small" role="alert">
           ⚠ {snapshot.error}

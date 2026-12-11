@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { BrowserWallet, TxBuilder, type Asset } from "@meshsdk/core";
 import {
   assertProviderReachable,
@@ -19,51 +20,18 @@ import {
   type VestingStream,
 } from "@/lib/chain";
 import { loadDeployment, type Deployment } from "@/lib/deployment";
+import {
+  Copy,
+  explorerBase,
+  hexToText,
+  PeriodBar,
+  ReceiptList,
+  short,
+  StreamList,
+} from "@/components/widgets";
 
 type Role = "treasury" | "auditor" | "beneficiary" | "visitor";
 type Status = { kind: "idle" | "busy" | "ok" | "error"; message?: string };
-
-function short(v: string, head = 8, tail = 6): string {
-  if (v.length <= head + tail + 3) return v;
-  return `${v.slice(0, head)}…${v.slice(-tail)}`;
-}
-
-function hexToText(hex: string): string {
-  try {
-    const bytes = new Uint8Array(hex.match(/../g)?.map((b) => parseInt(b, 16)) ?? []);
-    return new TextDecoder().decode(bytes);
-  } catch {
-    return hex;
-  }
-}
-
-function until(ms: number): string {
-  const s = Math.max(0, Math.floor(ms / 1000));
-  const m = Math.floor(s / 60);
-  return m > 0 ? `${m}m ${s % 60}s` : `${s}s`;
-}
-
-function explorerBase(network: string): string {
-  return network === "mainnet" ? "https://cardanoscan.io" : "https://preprod.cardanoscan.io";
-}
-
-function Copy({ value }: { value: string }) {
-  const [done, setDone] = useState(false);
-  return (
-    <button
-      type="button"
-      className="copy"
-      onClick={() => {
-        navigator.clipboard?.writeText(value);
-        setDone(true);
-        setTimeout(() => setDone(false), 1200);
-      }}
-      aria-label="Copy"
-    >
-      {done ? "copied" : "copy"}
-    </button>
-  );
-}
 
 export default function ProductApp() {
   const [deployment, setDeployment] = useState<Deployment | null>(null);
@@ -78,7 +46,6 @@ export default function ProductApp() {
   const [receipts, setReceipts] = useState<ReceiptView[]>([]);
   const [depositAmount, setDepositAmount] = useState("10");
   const [status, setStatus] = useState<Status>({ kind: "idle" });
-  const [now, setNow] = useState(Date.now());
 
   useEffect(() => {
     setProviderUrl(loadProviderUrl());
@@ -88,8 +55,6 @@ export default function ProductApp() {
     } catch {
       setInstalled([]);
     }
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
   }, []);
 
   const treasuryAddress = deployment?.scripts.wallet?.address ?? "";
@@ -215,10 +180,6 @@ export default function ProductApp() {
   );
 
   const lovelaceBalance = balance.find((a) => a.unit === "lovelace");
-  const spent = usage?.spent ?? 0n;
-  const cap = usage?.cap ?? BigInt(deployment?.parameters.capLovelace ?? 0);
-  const spentPct = cap > 0n ? Math.min(100, Number((spent * 100n) / cap)) : 0;
-  const resetIn = usage ? until(usage.resetAt - now) : "—";
   const outflowsThisPeriod = receipts.length;
 
   // ---- first run: setup screen -------------------------------------------
@@ -268,9 +229,6 @@ export default function ProductApp() {
           </div>
         )}
         {status.message && <p className={status.kind === "error" ? "error" : "hint"}>{status.message}</p>}
-        <a className="console-link" href="/console">
-          Operator console &amp; live demo →
-        </a>
       </main>
     );
   }
@@ -295,7 +253,10 @@ export default function ProductApp() {
               </button>
             )
           )}
-          <button className="ghost" onClick={() => setProviderOpen((v) => !v)} aria-label="Provider">
+          <Link className="ghost" href="/login">
+            Sign in
+          </Link>
+          <button className="ghost" onClick={() => setProviderOpen((v) => !v)} aria-label="Provider settings">
             ⚙
           </button>
         </div>
@@ -319,15 +280,7 @@ export default function ProductApp() {
         </div>
       )}
 
-      <section className="period-bar" aria-label="Period cap usage">
-        <div className="period-fill" style={{ width: `${spentPct}%` }} />
-        <div className="period-labels">
-          <span>
-            <strong>{formatAda(spent)}</strong> of {formatAda(cap)} this period
-          </span>
-          <span className="muted">resets in {resetIn}</span>
-        </div>
-      </section>
+      <PeriodBar usage={usage} capLovelace={deployment.parameters.capLovelace} />
 
       <p className={`role-line ${role}`}>{roleCopy(role, roles, deployment.parameters.threshold, streams.length)}</p>
 
@@ -383,28 +336,11 @@ export default function ProductApp() {
             <span className="eyebrow">Outflow ledger · {outflowsThisPeriod}</span>
             <span className="muted small">every payout mints a receipt to the auditor</span>
           </div>
-          {receipts.length === 0 ? (
-            <div className="empty">
-              <span className="empty-mark">∅</span>
-              No outflow yet. The first approved payout will appear here with its
-              transaction.
-            </div>
-          ) : (
-            <ol className="timeline">
-              {receipts.map((r) => (
-                <li key={`${r.txHash}#${r.outputIndex}`}>
-                  <span className={`cat cat-${r.category ?? "other"}`}>{r.category ?? "receipt"}</span>
-                  <a className="mono" href={`${explorer}/transaction/${r.txHash}`} target="_blank" rel="noreferrer">
-                    {short(r.txHash, 12, 8)}
-                  </a>
-                  <span className="muted small">#{r.outputIndex}</span>
-                  <a className="verify-link" href={`${explorer}/transaction/${r.txHash}`} target="_blank" rel="noreferrer">
-                    verify ↗
-                  </a>
-                </li>
-              ))}
-            </ol>
-          )}
+          <ReceiptList
+            receipts={receipts}
+            explorer={explorer}
+            emptyCopy="No outflow yet. The first approved payout will appear here with its transaction."
+          />
         </section>
       </div>
 
@@ -414,38 +350,20 @@ export default function ProductApp() {
             <span className="eyebrow">Your streams</span>
             <span className="muted small">{streams.length} vesting</span>
           </div>
-          <div className="stream-row">
-            {streams.map((s) => {
-              const total = s.remaining + s.claimable;
-              const pct = total > 0n ? Number((s.claimable * 100n) / total) : 0;
-              return (
-                <article className="stream" key={`${s.utxo.input.txHash}#${s.utxo.input.outputIndex}`}>
-                  <div className="stream-top">
-                    <span className="stream-amount">{formatAda(s.claimable)}</span>
-                    <span className="muted small">claimable</span>
-                  </div>
-                  <div className="progress">
-                    <div className="progress-fill" style={{ width: `${pct}%` }} />
-                  </div>
-                  <div className="stream-meta">
-                    <span>{pct}% vested</span>
-                    <span>{formatAda(s.remaining)} locked</span>
-                  </div>
-                  <button onClick={() => claim(s)} disabled={status.kind === "busy" || s.claimable <= 0n}>
-                    Claim
-                  </button>
-                </article>
-              );
-            })}
-          </div>
+          <StreamList
+            streams={streams}
+            canClaim
+            busy={status.kind === "busy"}
+            onClaim={claim}
+          />
         </section>
       )}
 
       <footer className="foot">
         <span>{status.message || "All amounts are on-chain."}</span>
-        <a className="console-link" href="/console">
-          Operator console &amp; live demo →
-        </a>
+        <Link className="foot-link" href="/login">
+          Sign in to your workspace →
+        </Link>
       </footer>
     </div>
   );
