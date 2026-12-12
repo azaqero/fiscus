@@ -21,6 +21,7 @@ import {
   spendParts,
   spenderScriptsFor,
   walletAddressFor,
+  walletCloseParts,
   walletScriptFor,
   walletScriptHashFor,
   walletUpdatePermissionsParts,
@@ -484,6 +485,43 @@ export async function updateTreasury(
   } satisfies Partial<Deployment>);
   saveDeployment(deployment);
   return txHash;
+}
+
+export interface CloseTreasuryOptions {
+  /** Must include the admin wallet; the on-chain Close requires the admin credential. */
+  signers: MeshWallet[];
+}
+
+/**
+ * Close the treasury: spend the wallet UTxO with `Close`, burn the NFT and send
+ * the balance to the admin. Admin-only on chain; irreversible. The payer must be
+ * the admin wallet because the change (the treasury balance) returns there.
+ */
+export async function closeTreasury(
+  ctx: OnboardContext,
+  options: CloseTreasuryOptions,
+): Promise<string> {
+  const deployment = ctx.deployment;
+  const wallet = deployment.scripts.wallet;
+  if (!wallet) throw new Error("The deployment has no treasury instance to close.");
+  await requireAdmin(options.signers, deployment.parameters.admin);
+
+  const payerHash = resolvePaymentKeyHash(await ctx.wallet.getChangeAddress());
+  if (payerHash !== deployment.parameters.admin) {
+    throw new Error("Close must be paid by the admin wallet (the balance returns to it).");
+  }
+
+  const address = walletAddressFor(deployment);
+  const utxos = await ctx.provider.fetchAddressUTxOs(address);
+  if (utxos.length === 0) throw new Error("No treasury UTxO found (already closed?).");
+
+  const parts = walletCloseParts({
+    script: walletScriptFor(deployment),
+    walletTokenName: wallet.tokenName,
+    walletUtxo: utxos[0]!,
+    admin: { kind: "key", hash: deployment.parameters.admin } as never,
+  });
+  return submit(ctx, parts, options.signers);
 }
 
 export interface WalletConfigOptions {

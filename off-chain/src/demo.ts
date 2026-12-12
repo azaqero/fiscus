@@ -18,6 +18,7 @@ import { onboard, onboardContext } from "./onboard.js";
 import {
   applyWalletConfig,
   claimStream,
+  closeTreasury,
   deposit,
   fundStreamFromTreasury,
   pay,
@@ -285,6 +286,15 @@ async function main() {
       `  2-signer payout rejected as expected: ${error instanceof Error ? error.message : error}`,
     );
   }
+
+  console.log("\n8) Close the treasury (admin Close burns the NFT, balance to admin)");
+  const closeTx = await closeTreasury(ctx, { signers: [ctx.wallet] });
+  console.log(`  treasury closed: ${closeTx}`);
+  const leftover = await ctx.provider.fetchAddressUTxOs(walletAddressFor(ctx.deployment));
+  if (leftover.length > 0) {
+    throw new Error(`Treasury still has ${leftover.length} UTxO(s) after close`);
+  }
+  console.log("  treasury address is empty (NFT burned)");
 
   console.log("\nDone. Receipts are at the auditor address:");
   console.log(`  ${parameters.auditorAddress}`);
