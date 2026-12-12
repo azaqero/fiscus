@@ -75,6 +75,12 @@ preprod) and paste a Blockfrost-compatible provider URL in the settings panel
 The app reads the tenant record from `deployments/preprod.json`, so it shows the
 live preprod treasury without any extra configuration.
 
+The public page (`/`) is chain-only: rules, balance, streams, claims, deposits
+and auditor receipts come from the chain. The operator workspace (`/app` —
+approvals, billing, reports, directory, roles) is served by `platform/` and
+needs PostgreSQL; without it, `/app` sends you to `/login`, which explains why.
+The judged path does not depend on it.
+
 ## How this differs from a treasury dashboard
 
 - **One receipt per outflow, not one per batch.** A treasury payout, a stream

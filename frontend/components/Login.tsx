@@ -39,7 +39,12 @@ export default function Login() {
       await refresh();
       router.push(landingPath(result.roles as Role[]));
     } catch (e) {
-      setError((e as Error).message);
+      const message = (e as Error).message;
+      setError(
+        /fetch|network|load failed/i.test(message)
+          ? "Can't reach the platform backend. The workspace needs it (PostgreSQL, see README); the public treasury page and `just demo` work without it."
+          : message,
+      );
     } finally {
       setBusy(false);
     }
@@ -65,6 +70,11 @@ export default function Login() {
           </li>
         ))}
       </ul>
+      <p className="muted small">
+        The workspace is served by the platform backend and needs PostgreSQL.
+        Without it, the public treasury page and <code>just demo</code> still
+        work; the operator console, approvals, billing and reports do not.
+      </p>
       {error && (
         <p className="error small login-error" role="alert">
           {error}
