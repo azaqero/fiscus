@@ -15,6 +15,7 @@ import {
 } from "@/lib/chain";
 import { loadDeployment, type Deployment } from "@/lib/deployment";
 import {
+  hasCapability,
   permissionFor,
   SCREEN_META,
   type Permission,
@@ -39,6 +40,7 @@ import ReportsView from "@/components/ReportsView";
 import ApprovalsView from "@/components/ApprovalsView";
 import PaymentForm from "@/components/PaymentForm";
 import DirectoryView from "@/components/DirectoryView";
+import RolesView from "@/components/RolesView";
 
 type Status = { kind: "idle" | "busy" | "ok" | "error"; message?: string };
 
@@ -350,6 +352,9 @@ export default function ScreenView({ screen }: { screen: ScreenKey }) {
             <dd>{deployment.parameters.applyDelayMs} ms</dd>
           </dl>
           <p className="hint">Policy changes are admin-only and run through the CLI.</p>
+          {session && hasCapability(session.roles, "role:assign") && (
+            <RolesView tenantId={tenant.id} />
+          )}
         </section>
       );
       break;

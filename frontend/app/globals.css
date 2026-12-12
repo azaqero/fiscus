@@ -954,6 +954,16 @@ input.grow {
   font-weight: 600;
 }
 
+.directory-add {
+  margin-bottom: 8px;
+}
+
+.directory-row-actions {
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
 /* --- payment form --------------------------------------------------------- */
 .payment-form {
   display: grid;

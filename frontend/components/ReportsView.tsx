@@ -30,6 +30,7 @@ export default function ReportsView({ tenantId, explorer }: { tenantId: string; 
   const [selected, setSelected] = useState<ReportType | null>(null);
   const [report, setReport] = useState<Report | null>(null);
   const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -79,6 +80,20 @@ export default function ReportsView({ tenantId, explorer }: { tenantId: string; 
     }
   };
 
+  const refresh = async () => {
+    if (!selected) return;
+    setRefreshing(true);
+    setError(null);
+    try {
+      await api.refreshReport(tenantId, selected);
+      setReport(await api.report(tenantId, selected));
+    } catch (cause) {
+      setError((cause as Error).message);
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
   if (types.length === 0) {
     return (
       <div className="empty">
@@ -124,6 +139,9 @@ export default function ReportsView({ tenantId, explorer }: { tenantId: string; 
               </p>
             </div>
             <div className="chain-actions">
+              <button className="secondary" onClick={() => void refresh()} disabled={refreshing}>
+                {refreshing ? "Refreshing…" : "Refresh"}
+              </button>
               <button className="secondary" onClick={() => void exportAs("csv")} disabled={!report}>
                 CSV
               </button>

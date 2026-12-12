@@ -70,6 +70,13 @@ export interface DirectoryPerson {
   addresses: DirectoryAddress[];
 }
 
+export interface RoleAssignment {
+  keyHash: string;
+  role: string;
+  grantedBy: string;
+  grantedAt: string;
+}
+
 export type ProposalKind = "payment" | "stream" | "policy";
 export type ProposalStatus = "pending" | "ready" | "submitted" | "cancelled" | "expired";
 
@@ -131,13 +138,46 @@ export const api = {
     request<{ allowed: ReportType[] | "all" | "own" }>(`/tenants/${tenantId}/reports`),
   report: (tenantId: string, type: ReportType) =>
     request<Report>(`/tenants/${tenantId}/reports/${type}`),
+  refreshReport: (tenantId: string, type: ReportType) =>
+    request<{ updated: number }>(`/tenants/${tenantId}/reports/${type}/refresh`, {
+      method: "POST",
+    }),
   directory: (tenantId: string) =>
     request<DirectoryPerson[]>(`/tenants/${tenantId}/directory`),
+  createPerson: (
+    tenantId: string,
+    body: { displayName: string; roleHint?: string; addresses?: { address: string }[] },
+  ) =>
+    request<DirectoryPerson>(`/tenants/${tenantId}/directory`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  addAddress: (
+    tenantId: string,
+    personId: string,
+    body: { address: string; label?: string; network?: string },
+  ) =>
+    request<DirectoryPerson>(`/tenants/${tenantId}/directory/${personId}/addresses`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
   updatePerson: (tenantId: string, personId: string, displayName: string) =>
     request<DirectoryPerson>(`/tenants/${tenantId}/directory/${personId}`, {
       method: "PATCH",
       body: JSON.stringify({ displayName }),
     }),
+  roles: (tenantId: string) =>
+    request<RoleAssignment[]>(`/tenants/${tenantId}/roles`),
+  assignRole: (tenantId: string, keyHash: string, role: string) =>
+    request<RoleAssignment & { created: boolean }>(`/tenants/${tenantId}/roles`, {
+      method: "POST",
+      body: JSON.stringify({ keyHash, role }),
+    }),
+  revokeRole: (tenantId: string, keyHash: string, role: string) =>
+    request<{ keyHash: string; role: string; removed: boolean }>(
+      `/tenants/${tenantId}/roles/${keyHash}/${role}`,
+      { method: "DELETE" },
+    ),
   proposals: (tenantId: string) =>
     request<Proposal[]>(`/tenants/${tenantId}/proposals`),
   createProposal: (
