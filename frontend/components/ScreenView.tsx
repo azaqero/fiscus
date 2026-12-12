@@ -498,7 +498,12 @@ export default function ScreenView({ screen }: { screen: ScreenKey }) {
             <span className="eyebrow">Fund the treasury</span>
             <div className="balance-big">{balance ? formatAda(balance.quantity) : "—"}</div>
             <div className="deposit">
-              {wallet ? (
+              {permission !== "edit" ? (
+                <p className="hint">
+                  Deposits are funded by the funder role. Your role can only view the
+                  treasury balance.
+                </p>
+              ) : wallet ? (
                 <div className="row">
                   <input
                     value={depositAmount}

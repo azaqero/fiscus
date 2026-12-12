@@ -6,6 +6,7 @@
 import { randomUUID } from "node:crypto";
 
 import type { ChainProvider } from "@fiscus/core";
+import { hasCapability, type Role } from "@fiscus/core";
 import { and, desc, eq } from "drizzle-orm";
 
 import type { PlatformDb } from "./db/client.js";
@@ -251,6 +252,18 @@ export async function cancelProposal(
     action: "proposal.cancel",
     target: row.txHash,
   });
+}
+
+/**
+ * A pending proposal may be cancelled by the member who created it, or by a
+ * role that may change tenant settings. Other members who can merely see the
+ * queue must not cancel someone else's proposal.
+ */
+export function canCancelProposal(roles: Role[], actor: string, createdBy: string): boolean {
+  return (
+    actor.toLowerCase() === createdBy.toLowerCase() ||
+    hasCapability(roles, "tenant:settings")
+  );
 }
 
 /** The unsigned transaction a signer must sign. */

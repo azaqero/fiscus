@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { api, type Proposal } from "@/lib/api";
+import { hasCapability } from "@/lib/auth/roles";
 import { useSession } from "@/lib/auth/session";
 import { useWallet } from "@/lib/wallet";
 import { short } from "@/components/widgets";
@@ -119,6 +120,8 @@ export default function ApprovalsView({ tenantId }: { tenantId: string }) {
     return <div className="empty">No proposals yet. Nothing is waiting for a signature.</div>;
   }
 
+  const canExecute = session ? hasCapability(session.roles, "payment:execute") : false;
+
   return (
     <section>
       {error && (
@@ -134,7 +137,7 @@ export default function ApprovalsView({ tenantId }: { tenantId: string }) {
             (proposal.status === "pending" || proposal.status === "ready") &&
             !proposal.signedByMe &&
             Boolean(wallet);
-          const canSubmit = proposal.status === "ready" && !expired;
+          const canSubmit = proposal.status === "ready" && !expired && canExecute;
           const canCancel = proposal.status === "pending" && !expired;
           return (
             <article className="proposal" key={proposal.id}>

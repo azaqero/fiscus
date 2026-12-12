@@ -3,9 +3,11 @@
 
 import {
   canSee,
+  hasCapability,
   landingScreen,
   permissionFor,
   sectionsFor,
+  type Capability,
   type Permission,
   type Role,
   type ScreenKey,
@@ -13,8 +15,10 @@ import {
 
 export {
   canSee,
+  hasCapability,
   permissionFor,
   sectionsFor,
+  type Capability,
   type Permission,
   type Role,
   type ScreenKey,

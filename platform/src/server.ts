@@ -30,6 +30,7 @@ import { assignRole, listRoles, revokeRole, RoleError } from "./rolesAdmin.js";
 import { reportInput } from "./reportInput.js";
 import {
   addSignature,
+  canCancelProposal,
   cancelProposal,
   createProposal,
   getProposal,
@@ -444,6 +445,11 @@ app.delete("/tenants/:id/proposals/:proposalId", async (c) => {
   if (!session) return c.json({ error: "unauthorized" }, 401);
   if (session.activeTenant !== id) return c.json({ error: "forbidden" }, 403);
   if (!canSeeProposals(session.roles)) return c.json({ error: "forbidden" }, 403);
+  const proposal = await getProposal(db, id, c.req.param("proposalId"), session.keyHash);
+  if (!proposal) return c.json({ error: "not_found" }, 404);
+  if (!canCancelProposal(session.roles, session.keyHash, proposal.createdBy)) {
+    return c.json({ error: "forbidden" }, 403);
+  }
   try {
     await cancelProposal(db, {
       tenantId: id,

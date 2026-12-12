@@ -8,6 +8,7 @@ import { proposalSignatures } from "../src/db/schema.js";
 
 import {
   addSignature,
+  canCancelProposal,
   cancelProposal,
   createProposal,
   getProposal,
@@ -228,6 +229,21 @@ describe("cancelProposal", () => {
 
   it("scopes lookups to the tenant", async () => {
     await expect(getProposal(ctx.db, otherTenantId, "missing")).resolves.toBeNull();
+  });
+});
+
+describe("canCancelProposal", () => {
+  it("lets the creator cancel their own proposal", () => {
+    expect(canCancelProposal(["treasurer"], "B".repeat(56), "b".repeat(56))).toBe(true);
+  });
+
+  it("lets a tenant-settings role cancel someone else's proposal", () => {
+    expect(canCancelProposal(["owner"], owner, other)).toBe(true);
+  });
+
+  it("refuses a member who can only see the queue", () => {
+    expect(canCancelProposal(["treasurer"], other, owner)).toBe(false);
+    expect(canCancelProposal(["signer"], other, owner)).toBe(false);
   });
 });
 
