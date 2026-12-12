@@ -36,6 +36,7 @@ import MemberList from "@/components/MemberList";
 import TxPanel, { txBusy, type TxState } from "@/components/TxPanel";
 import ChainNotice from "@/components/ChainNotice";
 import ReportsView from "@/components/ReportsView";
+import ApprovalsView from "@/components/ApprovalsView";
 
 type Status = { kind: "idle" | "busy" | "ok" | "error"; message?: string };
 
@@ -487,19 +488,14 @@ export default function ScreenView({ screen }: { screen: ScreenKey }) {
 
     case "approvals":
       body = (
-        <section className="position">
-          <span className="eyebrow">Approvals</span>
+        <>
           <p className="role-line">
             Payouts need {deployment.parameters.threshold} of{" "}
-            {deployment.parameters.members.length} signatures. Approval collection and
-            submission run through the CLI until the in-browser approval flow ships.
+            {deployment.parameters.members.length} signatures. Sign here with your wallet;
+            the proposal becomes ready at the threshold.
           </p>
-          <MemberList
-            members={deployment.parameters.members}
-            admin={deployment.parameters.admin}
-            me={keyHash}
-          />
-        </section>
+          <ApprovalsView tenantId={tenant.id} />
+        </>
       );
       break;
 

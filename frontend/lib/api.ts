@@ -56,6 +56,25 @@ export interface Report {
   asOf: { slot: number | null; syncedAt: string | null };
 }
 
+export type ProposalKind = "payment" | "stream" | "policy";
+export type ProposalStatus = "pending" | "ready" | "submitted" | "cancelled" | "expired";
+
+export interface Proposal {
+  id: string;
+  kind: ProposalKind;
+  description: string;
+  txHash: string;
+  required: number;
+  signatures: number;
+  status: ProposalStatus;
+  createdBy: string;
+  createdAt: string;
+  expiresAt: string;
+  signedBy: string[];
+  signedByMe: boolean;
+  unsignedTx?: string;
+}
+
 /** Fetch a CSV/PDF export with the session cookie and save it. */
 export async function downloadReport(
   tenantId: string,
@@ -97,4 +116,19 @@ export const api = {
     request<{ allowed: ReportType[] | "all" | "own" }>(`/tenants/${tenantId}/reports`),
   report: (tenantId: string, type: ReportType) =>
     request<Report>(`/tenants/${tenantId}/reports/${type}`),
+  proposals: (tenantId: string) =>
+    request<Proposal[]>(`/tenants/${tenantId}/proposals`),
+  proposal: (tenantId: string, id: string) =>
+    request<Proposal>(`/tenants/${tenantId}/proposals/${id}`),
+  signProposal: (tenantId: string, id: string, signedTx: string) =>
+    request<Proposal>(`/tenants/${tenantId}/proposals/${id}/signatures`, {
+      method: "POST",
+      body: JSON.stringify({ signedTx }),
+    }),
+  submitProposal: (tenantId: string, id: string) =>
+    request<{ txHash: string }>(`/tenants/${tenantId}/proposals/${id}/submit`, {
+      method: "POST",
+    }),
+  cancelProposal: (tenantId: string, id: string) =>
+    request<{ ok: boolean }>(`/tenants/${tenantId}/proposals/${id}`, { method: "DELETE" }),
 };

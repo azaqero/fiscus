@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import OrgSelector from "@/components/OrgSelector";
 import { SCREEN_META, screenGroups, screenPath } from "@/lib/auth/roles";
 import { useSession } from "@/lib/auth/session";
+import { api } from "@/lib/api";
 import { useWallet } from "@/lib/wallet";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
@@ -15,10 +16,43 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const [signingOut, setSigningOut] = useState(false);
+  const [pendingApprovals, setPendingApprovals] = useState(0);
 
   useEffect(() => {
     if (!loading && !session) router.replace("/login");
   }, [loading, session, router]);
+
+  const tenantId = session?.activeTenant ?? null;
+
+  useEffect(() => {
+    if (!tenantId) return;
+    let active = true;
+    const load = () => {
+      api
+        .proposals(tenantId)
+        .then((rows) => {
+          if (!active) return;
+          setPendingApprovals(
+            rows.filter(
+              (row) =>
+                !row.signedByMe && (row.status === "pending" || row.status === "ready"),
+            ).length,
+          );
+        })
+        .catch(() => {});
+    };
+    void load();
+    const poll = setInterval(load, 30_000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void load();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      active = false;
+      clearInterval(poll);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [tenantId]);
 
   if (loading) {
     return (
@@ -68,6 +102,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                   aria-current={pathname === screenPath(screen) ? "page" : undefined}
                 >
                   {SCREEN_META[screen].label}
+                  {screen === "approvals" && pendingApprovals > 0 && (
+                    <span className="badge">{pendingApprovals}</span>
+                  )}
                 </Link>
               ))}
             </div>
@@ -87,7 +124,15 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
 
-      <main className="main-col">{children}</main>
+      <main className="main-col">
+        {pendingApprovals > 0 && (
+          <Link href={screenPath("approvals")} className="workspace-banner">
+            {pendingApprovals} treasury proposal{pendingApprovals === 1 ? "" : "s"} need
+            {pendingApprovals === 1 ? "s" : ""} your signature →
+          </Link>
+        )}
+        {children}
+      </main>
     </div>
   );
 }
