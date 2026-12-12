@@ -300,6 +300,11 @@ The `devnet/` directory runs a local throwaway chain via Yaci DevKit. `just test
 just test-integration
 ```
 
+With a persistent devnet up (`just -f devnet/Justfile dev`), the off-chain
+treasury integration test is collected too and runs the same onboarding, payout
+and cap-rejection flow against it. Without a devnet it is not collected, so a
+plain `just test` has no skipped test file.
+
 ## Network
 
 The active network is controlled by a single variable — `CARDANO_NETWORK` in [`.env`](.env) — which every component reads at runtime. This project targets **preprod** by default:
