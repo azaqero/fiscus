@@ -130,7 +130,13 @@ export default function ApprovalsView({ tenantId }: { tenantId: string }) {
               <h3 className="proposal-title">{proposal.description}</h3>
               <p className="muted small proposal-meta">
                 {short(proposal.txHash, 12, 8)} ·{" "}
-                {expired ? "expired" : remaining(proposal.expiresAt, now)}
+                {proposal.status === "submitted"
+                  ? "submitted"
+                  : proposal.status === "cancelled"
+                    ? "cancelled"
+                    : expired
+                      ? "expired"
+                      : remaining(proposal.expiresAt, now)}
               </p>
               <div className="member-tags proposal-signers">
                 {proposal.signedBy.map((keyHash) => (
