@@ -317,7 +317,7 @@ app.get("/tenants/:id/proposals", async (c) => {
   if (!session) return c.json({ error: "unauthorized" }, 401);
   if (session.activeTenant !== id) return c.json({ error: "forbidden" }, 403);
   if (!canSeeProposals(session.roles)) return c.json({ error: "forbidden" }, 403);
-  return c.json(await listProposals(db, id));
+  return c.json(await listProposals(db, id, session.keyHash));
 });
 
 app.get("/tenants/:id/proposals/:proposalId", async (c) => {
@@ -326,7 +326,7 @@ app.get("/tenants/:id/proposals/:proposalId", async (c) => {
   if (!session) return c.json({ error: "unauthorized" }, 401);
   if (session.activeTenant !== id) return c.json({ error: "forbidden" }, 403);
   if (!canSeeProposals(session.roles)) return c.json({ error: "forbidden" }, 403);
-  const proposal = await getProposal(db, id, c.req.param("proposalId"));
+  const proposal = await getProposal(db, id, c.req.param("proposalId"), session.keyHash);
   if (!proposal) return c.json({ error: "not_found" }, 404);
   return c.json(proposal);
 });
@@ -361,7 +361,7 @@ app.post("/tenants/:id/proposals", async (c) => {
       txHash: body.txHash ?? "",
       required: body.required ?? 0,
       expiresAt: body.expiresAt ?? "",
-    });
+    }, { approvalTtlMs: config.approvalTtlMs });
     return c.json(proposal, 201);
   } catch (error) {
     const failure = handle(error);

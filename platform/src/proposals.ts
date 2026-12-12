@@ -5,7 +5,7 @@
 
 import { randomUUID } from "node:crypto";
 
-import { desc, eq, sql } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 
 import type { PlatformDb } from "./db/client.js";
 import { proposalSignatures, proposals } from "./db/schema.js";
@@ -51,6 +51,10 @@ export interface ProposalView {
   createdBy: string;
   createdAt: string;
   expiresAt: string;
+  /** Key hashes that already signed, in order. */
+  signedBy: string[];
+  /** True when the caller already signed. */
+  signedByMe: boolean;
 }
 
 function validate(input: CreateProposalInput): void {
@@ -84,8 +88,13 @@ function statusOf(
 export async function createProposal(
   db: PlatformDb,
   input: CreateProposalInput,
+  options: { approvalTtlMs?: number } = {},
 ): Promise<ProposalView> {
   validate(input);
+  const ttl = options.approvalTtlMs ?? 24 * 60 * 60 * 1000;
+  const expiresAt = new Date(
+    Math.min(Date.parse(input.expiresAt), Date.now() + ttl),
+  ).toISOString();
   const tenant = await getTenant(db, input.tenantId);
   if (!tenant) throw new ProposalError("tenant_not_found", 404);
 
@@ -102,7 +111,7 @@ export async function createProposal(
       status: "pending",
       createdBy: input.actor,
       createdAt: new Date().toISOString(),
-      expiresAt: new Date(input.expiresAt).toISOString(),
+      expiresAt,
     });
   } catch (error) {
     const e = error as { code?: string; cause?: { code?: string } };
@@ -130,21 +139,25 @@ export async function createProposal(
     status: "pending",
     createdBy: input.actor,
     createdAt: new Date().toISOString(),
-    expiresAt: new Date(input.expiresAt).toISOString(),
+    expiresAt,
+    signedBy: [],
+    signedByMe: false,
   };
 }
 
-async function signatureCount(db: PlatformDb, proposalId: string): Promise<number> {
-  const [row] = await db
-    .select({ count: sql<number>`count(*)::int` })
+async function signersOf(db: PlatformDb, proposalId: string): Promise<string[]> {
+  const rows = await db
+    .select({ keyHash: proposalSignatures.keyHash })
     .from(proposalSignatures)
-    .where(eq(proposalSignatures.proposalId, proposalId));
-  return row?.count ?? 0;
+    .where(eq(proposalSignatures.proposalId, proposalId))
+    .orderBy(proposalSignatures.signedAt);
+  return rows.map((row) => row.keyHash);
 }
 
 export async function listProposals(
   db: PlatformDb,
   tenantId: string,
+  me?: string,
 ): Promise<ProposalView[]> {
   const rows = await db
     .select()
@@ -154,18 +167,20 @@ export async function listProposals(
 
   const views: ProposalView[] = [];
   for (const row of rows) {
-    const signatures = await signatureCount(db, row.id);
+    const signedBy = await signersOf(db, row.id);
     views.push({
       id: row.id,
       kind: row.kind as ProposalKind,
       description: row.description,
       txHash: row.txHash,
       required: row.required,
-      signatures,
-      status: statusOf(row, signatures),
+      signatures: signedBy.length,
+      status: statusOf(row, signedBy.length),
       createdBy: row.createdBy,
       createdAt: row.createdAt,
       expiresAt: row.expiresAt,
+      signedBy,
+      signedByMe: me ? signedBy.includes(me) : false,
     });
   }
   return views;
@@ -175,21 +190,24 @@ export async function getProposal(
   db: PlatformDb,
   tenantId: string,
   id: string,
+  me?: string,
 ): Promise<ProposalView | null> {
   const [row] = await db.select().from(proposals).where(eq(proposals.id, id)).limit(1);
   if (!row || row.tenantId !== tenantId) return null;
-  const signatures = await signatureCount(db, row.id);
+  const signedBy = await signersOf(db, row.id);
   return {
     id: row.id,
     kind: row.kind as ProposalKind,
     description: row.description,
     txHash: row.txHash,
     required: row.required,
-    signatures,
-    status: statusOf(row, signatures),
+    signatures: signedBy.length,
+    status: statusOf(row, signedBy.length),
     createdBy: row.createdBy,
     createdAt: row.createdAt,
     expiresAt: row.expiresAt,
+    signedBy,
+    signedByMe: me ? signedBy.includes(me) : false,
   };
 }
 

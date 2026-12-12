@@ -1,4 +1,8 @@
+import { randomUUID } from "node:crypto";
+
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+import { proposalSignatures } from "../src/db/schema.js";
 
 import {
   cancelProposal,
@@ -128,6 +132,24 @@ describe("createProposal", () => {
     ).rejects.toMatchObject({ message: "invalid_expiry" });
   });
 
+  it("clamps a far expiry to the approval TTL", async () => {
+    const proposal = await createProposal(
+      ctx.db,
+      {
+        tenantId,
+        actor: owner,
+        kind: "policy",
+        description: "ttl",
+        unsignedTx: tx,
+        txHash: "d".repeat(64),
+        required: 2,
+        expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(),
+      },
+      { approvalTtlMs: 60_000 },
+    );
+    expect(Date.parse(proposal.expiresAt) - Date.now()).toBeLessThanOrEqual(61_000);
+  });
+
   it("rejects an unknown tenant", async () => {
     await expect(
       createProposal(ctx.db, {
@@ -141,6 +163,36 @@ describe("createProposal", () => {
         expiresAt: future(),
       }),
     ).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe("signer attribution", () => {
+  it("reports who signed and whether the caller did", async () => {
+    const proposal = await createProposal(ctx.db, {
+      tenantId,
+      actor: owner,
+      kind: "payment",
+      description: "attribution",
+      unsignedTx: tx,
+      txHash: "e".repeat(64),
+      required: 2,
+      expiresAt: future(),
+    });
+
+    await ctx.db.insert(proposalSignatures).values({
+      id: randomUUID(),
+      proposalId: proposal.id,
+      keyHash: owner,
+      signedTx: tx,
+      signedAt: new Date().toISOString(),
+    });
+
+    const listed = await listProposals(ctx.db, tenantId, owner);
+    const row = listed.find((entry) => entry.id === proposal.id);
+    expect(row).toMatchObject({ signatures: 1, signedBy: [owner], signedByMe: true });
+
+    const otherView = await getProposal(ctx.db, tenantId, proposal.id, other);
+    expect(otherView).toMatchObject({ signedByMe: false });
   });
 });
 

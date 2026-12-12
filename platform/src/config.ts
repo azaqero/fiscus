@@ -11,6 +11,8 @@ export interface PlatformConfig {
   operatorAllowlist: string[];
   /** Feature flag: when false the service is inert. */
   enabled: boolean;
+  /** Hard ceiling for how long an approval proposal may stay open. */
+  approvalTtlMs: number;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): PlatformConfig {
@@ -22,5 +24,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): PlatformConfig
       .map((s) => s.trim())
       .filter(Boolean),
     enabled: env.PLATFORM_BACKEND === "1" || env.PLATFORM_BACKEND === "true",
+    approvalTtlMs: Number(env.PLATFORM_APPROVAL_TTL_MS ?? 24 * 60 * 60 * 1000),
   };
 }
