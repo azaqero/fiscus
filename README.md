@@ -49,6 +49,24 @@ preprod) and paste a Blockfrost-compatible provider URL in the settings panel
 The app reads the tenant record from `deployments/preprod.json`, so it shows the
 live preprod treasury without any extra configuration.
 
+## How this differs from a treasury dashboard
+
+- **One receipt per outflow, not one per batch.** A treasury payout, a stream
+  funding, a beneficiary claim and a vesting recovery each mint their own
+  receipt. A batch-level record hides individual claims; here every movement of
+  money is its own verifiable entry.
+- **The label and the auditor are part of the policy id.** The category is
+  enforced by the minting policy, and the receipt output must pay the configured
+  auditor. Neither is an app convention that a payer can change; changing the
+  auditor means deploying a new policy.
+- **One accounting model for treasury and vesting.** The period cap bounds
+  *commitments* (payouts and stream funding); a claim moves money already
+  budgeted and is never counted twice. Vesting is not a separate tool bolted on:
+  a stream funded by the treasury is a capped, receipted outflow (ADR-0007).
+- **The only custom validator is the receipt.** Treasury, vesting and settings
+  are IOG `contracts-library` components. Less new on-chain surface, and the
+  novel logic is isolated in one policy an auditor can read in a sitting.
+
 ## Architecture
 
 ```
