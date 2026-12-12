@@ -958,6 +958,17 @@ input.grow {
   margin-bottom: 8px;
 }
 
+.directory-item {
+  list-style: none;
+}
+
+.unsigned-tx {
+  width: 100%;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  resize: vertical;
+}
+
 .directory-row-actions {
   gap: 8px;
   flex-wrap: wrap;

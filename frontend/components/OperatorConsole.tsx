@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { api, type Tenant } from "@/lib/api";
 import { short } from "@/components/widgets";
+import ProvisionPanel from "@/components/ProvisionPanel";
 
 const NETWORKS = ["preview", "preprod", "mainnet"] as const;
 
@@ -11,6 +12,7 @@ export default function OperatorConsole() {
   const [tenants, setTenants] = useState<Tenant[]>([]);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [provisionId, setProvisionId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const [name, setName] = useState("");
@@ -130,51 +132,64 @@ export default function OperatorConsole() {
             const archived = tenant.status === "archived";
             const suspended = tenant.status === "suspended";
             return (
-              <li className="directory-row" key={tenant.id}>
-                <div className="directory-main">
-                  <input
-                    className="grow"
-                    aria-label={`Name for ${tenant.name}`}
-                    value={draft}
-                    onChange={(event) =>
-                      setDrafts((current) => ({ ...current, [tenant.id]: event.target.value }))
-                    }
-                  />
-                  <span className="muted small">{tenant.network}</span>
-                  <span className={`chip ${archived ? "" : suspended ? "warn" : "on"}`}>
-                    {tenant.status}
-                  </span>
-                  <em className="tag" title={tenant.ownerKeyHash}>
-                    owner {short(tenant.ownerKeyHash, 6, 6)}
-                  </em>
-                </div>
-                <div className="row directory-row-actions">
-                  <button
-                    className="secondary"
-                    onClick={() => void run(tenant, "rename")}
-                    disabled={!changed || busyId === tenant.id}
-                  >
-                    Save
-                  </button>
-                  {!archived && !suspended && (
+              <li className="directory-item" key={tenant.id}>
+                <div className="directory-row">
+                  <div className="directory-main">
+                    <input
+                      className="grow"
+                      aria-label={`Name for ${tenant.name}`}
+                      value={draft}
+                      onChange={(event) =>
+                        setDrafts((current) => ({ ...current, [tenant.id]: event.target.value }))
+                      }
+                    />
+                    <span className="muted small">{tenant.network}</span>
+                    <span className={`chip ${archived ? "" : suspended ? "warn" : "on"}`}>
+                      {tenant.status}
+                    </span>
+                    <em className="tag" title={tenant.ownerKeyHash}>
+                      owner {short(tenant.ownerKeyHash, 6, 6)}
+                    </em>
+                  </div>
+                  <div className="row directory-row-actions">
                     <button
                       className="secondary"
-                      onClick={() => void run(tenant, "suspend")}
-                      disabled={busyId === tenant.id}
+                      onClick={() => void run(tenant, "rename")}
+                      disabled={!changed || busyId === tenant.id}
                     >
-                      Suspend
+                      Save
                     </button>
-                  )}
-                  {!archived && (
-                    <button
-                      className="secondary"
-                      onClick={() => void run(tenant, "archive")}
-                      disabled={busyId === tenant.id}
-                    >
-                      Archive
-                    </button>
-                  )}
+                    {!archived && !suspended && (
+                      <button
+                        className="secondary"
+                        onClick={() =>
+                          setProvisionId((current) => (current === tenant.id ? null : tenant.id))
+                        }
+                      >
+                        {provisionId === tenant.id ? "Close" : "Provision"}
+                      </button>
+                    )}
+                    {!archived && !suspended && (
+                      <button
+                        className="secondary"
+                        onClick={() => void run(tenant, "suspend")}
+                        disabled={busyId === tenant.id}
+                      >
+                        Suspend
+                      </button>
+                    )}
+                    {!archived && (
+                      <button
+                        className="secondary"
+                        onClick={() => void run(tenant, "archive")}
+                        disabled={busyId === tenant.id}
+                      >
+                        Archive
+                      </button>
+                    )}
+                  </div>
                 </div>
+                {provisionId === tenant.id && <ProvisionPanel tenant={tenant} />}
               </li>
             );
           })}

@@ -87,6 +87,28 @@ export interface Tenant {
   createdAt: string;
 }
 
+export type OnboardingStep = "settings" | "wallet" | "spenders" | "receipt" | "done";
+
+export interface PreparedOnboarding {
+  step: OnboardingStep | null;
+  unsignedTx: string | null;
+  txHash: string | null;
+  completed: OnboardingStep[];
+  next: OnboardingStep | null;
+}
+
+export interface ProvisionParameters {
+  capLovelace?: number;
+  intervalMs?: number;
+  members?: string[];
+  threshold?: number;
+  auditor?: string;
+  auditorAddress?: string;
+  categories?: string[];
+  allowlist?: string[];
+  applyDelayMs?: number;
+}
+
 export type ProposalKind = "payment" | "stream" | "policy";
 export type ProposalStatus = "pending" | "ready" | "submitted" | "cancelled" | "expired";
 
@@ -148,6 +170,19 @@ export const api = {
     request<Tenant>(`/tenants/${id}/suspend`, { method: "POST" }),
   archiveTenant: (id: string) =>
     request<Tenant>(`/tenants/${id}/archive`, { method: "POST" }),
+  provision: (
+    id: string,
+    body: { ownerAddress: string; parameters?: ProvisionParameters },
+  ) =>
+    request<PreparedOnboarding>(`/tenants/${id}/provision`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  submitProvision: (id: string, body: { step: string; tx: string }) =>
+    request<PreparedOnboarding>(`/tenants/${id}/submit`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
   switchTenant: (id: string) =>
     request<{ activeTenant: string | null; roles: string[] }>("/session/tenant", {
       method: "POST",
