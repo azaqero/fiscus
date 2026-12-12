@@ -43,6 +43,7 @@ import DirectoryView from "@/components/DirectoryView";
 import RolesView from "@/components/RolesView";
 import StreamForm from "@/components/StreamForm";
 import OperatorConsole from "@/components/OperatorConsole";
+import CloseTreasury from "@/components/CloseTreasury";
 
 type Status = { kind: "idle" | "busy" | "ok" | "error"; message?: string };
 
@@ -354,6 +355,14 @@ export default function ScreenView({ screen }: { screen: ScreenKey }) {
           <p className="hint">Policy changes are admin-only and run through the CLI.</p>
           {session && hasCapability(session.roles ?? [], "role:assign") && (
             <RolesView tenantId={tenant.id} />
+          )}
+          {session && hasCapability(session.roles ?? [], "tenant:close") && (
+            <CloseTreasury
+              tenantName={tenant.name}
+              deployment={deployment}
+              providerUrl={snapshot.providerUrl}
+              onClosed={() => void snapshot.refresh()}
+            />
           )}
         </section>
       );
