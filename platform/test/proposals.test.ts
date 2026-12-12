@@ -1,21 +1,29 @@
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 
+import type { ChainProvider } from "@fiscus/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { proposalSignatures } from "../src/db/schema.js";
 
 import {
+  addSignature,
   cancelProposal,
   createProposal,
   getProposal,
   listProposals,
   ProposalError,
+  submitProposal,
 } from "../src/proposals.js";
 import { createTenant } from "../src/tenants.js";
 import { setupTestDb, teardownTestDb, type TestDb } from "./helpers.js";
 
 const owner = "a".repeat(56);
 const other = "b".repeat(56);
+
+const fixture = JSON.parse(
+  readFileSync(new URL("../../off-chain/test/fixtures/signed-tx.json", import.meta.url), "utf8"),
+) as { keyHash: string; unsignedTx: string; signedTx: string; txHash: string };
 
 let ctx: TestDb;
 let tenantId: string;
@@ -220,5 +228,109 @@ describe("cancelProposal", () => {
 
   it("scopes lookups to the tenant", async () => {
     await expect(getProposal(ctx.db, otherTenantId, "missing")).resolves.toBeNull();
+  });
+});
+
+
+describe("signatures and submit", () => {
+  it("accepts one signature, deduplicates and rejects foreign keys", async () => {
+    const proposal = await createProposal(ctx.db, {
+      tenantId,
+      actor: owner,
+      kind: "payment",
+      description: "fixture signature",
+      unsignedTx: fixture.unsignedTx,
+      txHash: fixture.txHash,
+      required: 2,
+      expiresAt: future(),
+    });
+
+    const signed = await addSignature(ctx.db, {
+      tenantId,
+      id: proposal.id,
+      signerKeyHash: fixture.keyHash,
+      signedTx: fixture.signedTx,
+    });
+    expect(signed).toMatchObject({ signatures: 1, status: "pending", signedByMe: true });
+
+    await expect(
+      addSignature(ctx.db, {
+        tenantId,
+        id: proposal.id,
+        signerKeyHash: fixture.keyHash,
+        signedTx: fixture.signedTx,
+      }),
+    ).rejects.toMatchObject({ status: 409, message: "already_signed" });
+
+    await expect(
+      addSignature(ctx.db, {
+        tenantId,
+        id: proposal.id,
+        signerKeyHash: "f".repeat(56),
+        signedTx: fixture.signedTx,
+      }),
+    ).rejects.toMatchObject({ status: 403, message: "signature_not_yours" });
+  });
+
+  it("rejects a signature for a different transaction body", async () => {
+    const proposal = await createProposal(ctx.db, {
+      tenantId,
+      actor: owner,
+      kind: "payment",
+      description: "wrong body",
+      unsignedTx: fixture.unsignedTx,
+      txHash: "9".repeat(64),
+      required: 2,
+      expiresAt: future(),
+    });
+
+    await expect(
+      addSignature(ctx.db, {
+        tenantId,
+        id: proposal.id,
+        signerKeyHash: fixture.keyHash,
+        signedTx: fixture.signedTx,
+      }),
+    ).rejects.toMatchObject({ message: "wrong_transaction" });
+  });
+
+  it("becomes ready at the threshold and submits once", async () => {
+    const proposal = await createProposal(ctx.db, {
+      tenantId: otherTenantId,
+      actor: other,
+      kind: "payment",
+      description: "submit me",
+      unsignedTx: fixture.unsignedTx,
+      txHash: fixture.txHash,
+      required: 1,
+      expiresAt: future(),
+    });
+
+    const signed = await addSignature(ctx.db, {
+      tenantId: otherTenantId,
+      id: proposal.id,
+      signerKeyHash: fixture.keyHash,
+      signedTx: fixture.signedTx,
+    });
+    expect(signed.status).toBe("ready");
+
+    const provider = {
+      submitTx: async () => fixture.txHash,
+    } as unknown as ChainProvider;
+
+    await expect(
+      submitProposal(ctx.db, provider, {
+        tenantId: otherTenantId,
+        id: proposal.id,
+        actor: other,
+      }),
+    ).resolves.toEqual({ txHash: fixture.txHash });
+
+    await expect(getProposal(ctx.db, otherTenantId, proposal.id)).resolves.toMatchObject({
+      status: "submitted",
+    });
+    await expect(
+      submitProposal(ctx.db, provider, { tenantId: otherTenantId, id: proposal.id, actor: other }),
+    ).rejects.toMatchObject({ message: "already_submitted" });
   });
 });

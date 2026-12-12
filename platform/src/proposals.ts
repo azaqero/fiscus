@@ -5,11 +5,13 @@
 
 import { randomUUID } from "node:crypto";
 
-import { desc, eq } from "drizzle-orm";
+import type { ChainProvider } from "@fiscus/core";
+import { and, desc, eq } from "drizzle-orm";
 
 import type { PlatformDb } from "./db/client.js";
 import { proposalSignatures, proposals } from "./db/schema.js";
 import { writeAudit } from "./repo.js";
+import { hasSigner, mergeSigned, txIdOf } from "./signatures.js";
 import { getTenant } from "./tenants.js";
 
 export const PROPOSAL_KINDS = ["payment", "stream", "policy"] as const;
@@ -20,7 +22,7 @@ export type ProposalStatus = "pending" | "ready" | "submitted" | "cancelled" | "
 export class ProposalError extends Error {
   constructor(
     message: string,
-    readonly status: 400 | 404 | 409 = 400,
+    readonly status: 400 | 403 | 404 | 409 = 400,
   ) {
     super(message);
   }
@@ -191,7 +193,7 @@ export async function getProposal(
   tenantId: string,
   id: string,
   me?: string,
-): Promise<ProposalView | null> {
+): Promise<(ProposalView & { unsignedTx: string }) | null> {
   const [row] = await db.select().from(proposals).where(eq(proposals.id, id)).limit(1);
   if (!row || row.tenantId !== tenantId) return null;
   const signedBy = await signersOf(db, row.id);
@@ -208,6 +210,7 @@ export async function getProposal(
     expiresAt: row.expiresAt,
     signedBy,
     signedByMe: me ? signedBy.includes(me) : false,
+    unsignedTx: row.unsignedTx,
   };
 }
 
@@ -240,4 +243,114 @@ export async function unsignedFor(
   const [row] = await db.select().from(proposals).where(eq(proposals.id, id)).limit(1);
   if (!row || row.tenantId !== tenantId) return null;
   return { unsignedTx: row.unsignedTx, txHash: row.txHash };
+}
+
+
+export interface AddSignatureInput {
+  tenantId: string;
+  id: string;
+  signerKeyHash: string;
+  signedTx: string;
+}
+
+/**
+ * Add one signer's partial transaction. The bytes must be the proposal's own
+ * transaction (body hash), and one witness must hash to the session key.
+ */
+export async function addSignature(
+  db: PlatformDb,
+  input: AddSignatureInput,
+): Promise<ProposalView> {
+  const [row] = await db.select().from(proposals).where(eq(proposals.id, input.id)).limit(1);
+  if (!row || row.tenantId !== input.tenantId) throw new ProposalError("not_found", 404);
+  if (row.status !== "pending") throw new ProposalError("not_pending", 409);
+  if (Date.parse(row.expiresAt) <= Date.now()) throw new ProposalError("expired", 409);
+
+  let txId: string;
+  try {
+    txId = txIdOf(input.signedTx);
+  } catch {
+    throw new ProposalError("invalid_signed_tx");
+  }
+  if (txId !== row.txHash) throw new ProposalError("wrong_transaction");
+
+  const signerKeyHash = input.signerKeyHash.toLowerCase();
+  if (!hasSigner(input.signedTx, signerKeyHash)) {
+    throw new ProposalError("signature_not_yours", 403);
+  }
+
+  try {
+    await db.insert(proposalSignatures).values({
+      id: randomUUID(),
+      proposalId: row.id,
+      keyHash: signerKeyHash,
+      signedTx: input.signedTx.toLowerCase(),
+      signedAt: new Date().toISOString(),
+    });
+  } catch (error) {
+    const e = error as { code?: string; cause?: { code?: string } };
+    if (e?.code === "23505" || e?.cause?.code === "23505") {
+      throw new ProposalError("already_signed", 409);
+    }
+    throw error;
+  }
+
+  const signedBy = await signersOf(db, row.id);
+  if (signedBy.length >= row.required) {
+    await db.update(proposals).set({ status: "ready" }).where(eq(proposals.id, row.id));
+  }
+  await writeAudit(db, {
+    tenantId: input.tenantId,
+    actor: signerKeyHash,
+    action: "proposal.sign",
+    target: row.txHash,
+  });
+
+  const view = await getProposal(db, input.tenantId, row.id, signerKeyHash);
+  if (!view) throw new ProposalError("not_found", 404);
+  return view;
+}
+
+export interface SubmitResult {
+  txHash: string;
+}
+
+/** Merge every signature and submit. The provider does the final validation. */
+export async function submitProposal(
+  db: PlatformDb,
+  provider: ChainProvider,
+  input: { tenantId: string; id: string; actor: string },
+): Promise<SubmitResult> {
+  const [row] = await db.select().from(proposals).where(eq(proposals.id, input.id)).limit(1);
+  if (!row || row.tenantId !== input.tenantId) throw new ProposalError("not_found", 404);
+  if (row.status === "submitted") throw new ProposalError("already_submitted", 409);
+  if (row.status !== "ready") throw new ProposalError("not_ready", 409);
+
+  const signatures = await db
+    .select({ signedTx: proposalSignatures.signedTx })
+    .from(proposalSignatures)
+    .where(and(eq(proposalSignatures.proposalId, row.id)));
+
+  const merged = mergeSigned(
+    row.unsignedTx,
+    signatures.map((entry) => entry.signedTx),
+  );
+  const txHash = await provider.submitTx(merged);
+
+  await db
+    .update(proposals)
+    .set({
+      status: "submitted",
+      submittedTx: merged,
+      submittedAt: new Date().toISOString(),
+    })
+    .where(eq(proposals.id, row.id));
+  await writeAudit(db, {
+    tenantId: input.tenantId,
+    actor: input.actor,
+    action: "proposal.submit",
+    target: row.txHash,
+  });
+
+  return { txHash };
 }

@@ -1,6 +1,6 @@
 # ADR-0014 — Approvals queue for M-of-N treasury transactions
 
-- Status: Accepted (phase 1 implemented; signing and submit pending)
+- Status: Accepted (backend implemented; approvals panel pending)
 - Date: 2026-12-11
 - Deciders: team (hackathon)
 
@@ -65,8 +65,11 @@ Creation is guarded by the capability the kind needs (`payment:prepare`,
 
 1. **Implemented:** schema, migration, create/list/get/cancel, validation,
    capability guards, audit, tests.
-2. **Pending:** signature ingestion (parse, attribute, deduplicate), threshold
-   transition to `ready`, merge and submit, frontend approvals panel.
+2. **Implemented:** signature ingestion (body-hash binding, witness attribution
+   by session key hash, dedupe), threshold transition to `ready`, merge and
+   submit. Covered with a real devnet transaction fixture
+   (`off-chain/test/fixtures/signed-tx.json`).
+3. **Pending:** the approvals panel in the frontend (sign, poll, badge).
 
 ## Alternatives considered
 

@@ -28,12 +28,14 @@ import { requireCapability } from "./rbac.js";
 import { assignRole, listRoles, revokeRole, RoleError } from "./rolesAdmin.js";
 import { reportInput } from "./reportInput.js";
 import {
+  addSignature,
   cancelProposal,
   createProposal,
   getProposal,
   listProposals,
   PROPOSAL_KINDS,
   ProposalError,
+  submitProposal,
 } from "./proposals.js";
 import { findOperator, rolesForKey, tenantMembershipsForKey, writeAudit } from "./repo.js";
 import {
@@ -295,6 +297,51 @@ app.post("/tenants/:id/submit", async (c) => {
 });
 
 // --- Approvals queue (M-of-N proposals) ---
+
+app.post("/tenants/:id/proposals/:proposalId/signatures", async (c) => {
+  const guard = require(c, "payment:approve");
+  if (guard.error) return c.json({ error: "unauthorized" }, guard.status);
+  const id = c.req.param("id");
+  if (guard.session.activeTenant !== id) return c.json({ error: "forbidden" }, 403);
+  const body = await c.req.json<{ signedTx?: string }>();
+  if (!body.signedTx) return c.json({ error: "missing_signed_tx" }, 400);
+  try {
+    const proposal = await addSignature(db, {
+      tenantId: id,
+      id: c.req.param("proposalId"),
+      signerKeyHash: guard.session.keyHash,
+      signedTx: body.signedTx,
+    });
+    return c.json(proposal);
+  } catch (error) {
+    const failure = handle(error);
+    return c.json({ error: failure.error }, failure.status);
+  }
+});
+
+app.post("/tenants/:id/proposals/:proposalId/submit", async (c) => {
+  const guard = require(c, "payment:execute");
+  if (guard.error) return c.json({ error: "unauthorized" }, guard.status);
+  const id = c.req.param("id");
+  if (guard.session.activeTenant !== id) return c.json({ error: "forbidden" }, 403);
+  if (!provisionProvider) return c.json({ error: "chain_provider_not_configured" }, 501);
+  try {
+    const result = await submitProposal(db, provisionProvider, {
+      tenantId: id,
+      id: c.req.param("proposalId"),
+      actor: guard.session.keyHash,
+    });
+    return c.json(result);
+  } catch (error) {
+    if (error instanceof ProposalError) {
+      const failure = handle(error);
+      return c.json({ error: failure.error }, failure.status);
+    }
+    return c.json({ error: "submit_failed" }, 502);
+  }
+});
+
+// --- Role assignment (Owner; the only supported way to grant a role) ---
 
 const PROPOSAL_CAPABILITY: Record<string, Parameters<typeof requireCapability>[1]> = {
   payment: "payment:prepare",
