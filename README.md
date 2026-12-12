@@ -172,6 +172,13 @@ allowlist, then runs onboarding; point `NEXT_PUBLIC_TENANT` at the new tenant.
 The admin, auditor, receipt policy and vesting script are compile-time
 parameters: changing them requires a new deployment (re-onboard).
 
+The CLI writes `deployments/<tenant>.json`; the frontend reads a generated copy
+in `frontend/public/deployments/` (gitignored). After a CLI settings update while
+the app is running, refresh that copy with `just sync-deployments` and reload.
+Settings updates are CLI-only by design — see
+[`docs/settings-and-deployment-record.md`](docs/settings-and-deployment-record.md)
+for why the on-chain state and the deployment record must stay in sync.
+
 ## Devnet: Yaci DevKit
 
 The `devnet/` directory runs a local throwaway chain via Yaci DevKit. `just test-integration` spins it up, runs an integration smoke test, and tears it down; `just -f devnet/Justfile dev` starts a persistent devnet that off-chain components connect to automatically (via `.env`).

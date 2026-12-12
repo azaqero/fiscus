@@ -15,19 +15,22 @@ _dep:
     @(cd ../core && npm run --silent build)
 
 # Make the tenant deployment records visible to the app.
-_sync-deployments:
+# Make the tenant deployment records visible to the app. Re-run after a CLI
+# settings update (`just update-cap`, `config-apply`, …) so the browser copy
+# matches `../deployments/`. The copy is gitignored and generated here.
+sync-deployments:
     @mkdir -p public/deployments && cp -f ../deployments/*.json public/deployments/ 2>/dev/null || true
 
 # Local dev server (the judged surface). Open http://localhost:3000.
-dev: _install _dep _sync-deployments
+dev: _install _dep sync-deployments
     npm run dev
 
 # Type-check + production build (server mode; no static export).
-build: _install _dep _sync-deployments
+build: _install _dep sync-deployments
     npm run build
 
 # Type-check only.
-test: _install _dep _sync-deployments
+test: _install _dep sync-deployments
     npm run typecheck
 
 clean:

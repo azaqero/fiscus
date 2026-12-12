@@ -68,6 +68,11 @@ config-apply *args:
 reonboard *args:
     @just -f off-chain/Justfile reonboard {{args}}
 
+# Re-copy deployments/ into the frontend's gitignored public/deployments/.
+# Run after any CLI settings update so the browser copy matches ../deployments/.
+sync-deployments:
+    @just -f frontend/Justfile sync-deployments
+
 # --- Demo ---
 # Ephemeral devnet + full scripted flow. No keys, no funds, no preprod.
 # Depends only on the on-chain blueprint and the off-chain build — NOT on the
