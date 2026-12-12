@@ -126,6 +126,45 @@ export const chainEvents = pgTable(
   ],
 );
 
+export const proposals = pgTable(
+  "proposals",
+  {
+    id: text("id").primaryKey(),
+    tenantId: text("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    description: text("description").notNull(),
+    unsignedTx: text("unsigned_tx").notNull(),
+    txHash: text("tx_hash").notNull(),
+    required: integer("required").notNull(),
+    status: text("status").notNull().default("pending"),
+    createdBy: text("created_by").notNull(),
+    createdAt: ts("created_at").notNull(),
+    expiresAt: ts("expires_at").notNull(),
+    submittedTx: text("submitted_tx"),
+    submittedAt: ts("submitted_at"),
+  },
+  (t) => [
+    uniqueIndex("proposals_tenant_tx").on(t.tenantId, t.txHash),
+    index("idx_proposals_tenant").on(t.tenantId, t.status),
+  ],
+);
+
+export const proposalSignatures = pgTable(
+  "proposal_signatures",
+  {
+    id: text("id").primaryKey(),
+    proposalId: text("proposal_id")
+      .notNull()
+      .references(() => proposals.id, { onDelete: "cascade" }),
+    keyHash: text("key_hash").notNull(),
+    signedTx: text("signed_tx").notNull(),
+    signedAt: ts("signed_at").notNull(),
+  },
+  (t) => [uniqueIndex("proposal_signatures_key").on(t.proposalId, t.keyHash)],
+);
+
 export const cacheState = pgTable(
   "cache_state",
   {
@@ -146,3 +185,5 @@ export type AuditLogRow = typeof auditLog.$inferSelect;
 export type DirectoryPersonRow = typeof directoryPeople.$inferSelect;
 export type DirectoryAddressRow = typeof directoryAddresses.$inferSelect;
 export type ChainEventRow = typeof chainEvents.$inferSelect;
+export type ProposalRow = typeof proposals.$inferSelect;
+export type ProposalSignatureRow = typeof proposalSignatures.$inferSelect;

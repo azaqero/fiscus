@@ -1,0 +1,172 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+import {
+  cancelProposal,
+  createProposal,
+  getProposal,
+  listProposals,
+  ProposalError,
+} from "../src/proposals.js";
+import { createTenant } from "../src/tenants.js";
+import { setupTestDb, teardownTestDb, type TestDb } from "./helpers.js";
+
+const owner = "a".repeat(56);
+const other = "b".repeat(56);
+
+let ctx: TestDb;
+let tenantId: string;
+let otherTenantId: string;
+
+const tx = "84a40081825820000000000000000000000000000000000000000000000000000000000000000000";
+const txHash = "f".repeat(64);
+
+function future(minutes = 30): string {
+  return new Date(Date.now() + minutes * 60_000).toISOString();
+}
+
+beforeAll(async () => {
+  ctx = await setupTestDb();
+  tenantId = (
+    await createTenant(ctx.db, {
+      name: "acme",
+      network: "preprod",
+      ownerKeyHash: owner,
+      actor: owner,
+    })
+  ).id;
+  otherTenantId = (
+    await createTenant(ctx.db, {
+      name: "other",
+      network: "preprod",
+      ownerKeyHash: other,
+      actor: other,
+    })
+  ).id;
+});
+
+afterAll(async () => {
+  await teardownTestDb(ctx);
+});
+
+describe("createProposal", () => {
+  it("stores a pending proposal with the signature target", async () => {
+    const proposal = await createProposal(ctx.db, {
+      tenantId,
+      actor: owner,
+      kind: "payment",
+      description: "Payroll for March",
+      unsignedTx: tx,
+      txHash,
+      required: 2,
+      expiresAt: future(),
+    });
+
+    expect(proposal.status).toBe("pending");
+    expect(proposal.signatures).toBe(0);
+    expect(proposal.required).toBe(2);
+
+    const listed = await listProposals(ctx.db, tenantId);
+    expect(listed.map((row) => row.id)).toContain(proposal.id);
+  });
+
+  it("rejects a duplicate transaction for the same tenant", async () => {
+    await expect(
+      createProposal(ctx.db, {
+        tenantId,
+        actor: owner,
+        kind: "payment",
+        description: "again",
+        unsignedTx: tx,
+        txHash,
+        required: 2,
+        expiresAt: future(),
+      }),
+    ).rejects.toMatchObject({ status: 409, message: "proposal_exists" });
+  });
+
+  it("allows the same transaction hash in another tenant", async () => {
+    await expect(
+      createProposal(ctx.db, {
+        tenantId: otherTenantId,
+        actor: other,
+        kind: "payment",
+        description: "same hash, other tenant",
+        unsignedTx: tx,
+        txHash,
+        required: 1,
+        expiresAt: future(),
+      }),
+    ).resolves.toMatchObject({ required: 1 });
+  });
+
+  it("validates kind, hex payload, hash, threshold and expiry", async () => {
+    const base = {
+      tenantId,
+      actor: owner,
+      kind: "payment",
+      description: "x",
+      unsignedTx: tx,
+      txHash: "a".repeat(64),
+      required: 2,
+      expiresAt: future(),
+    };
+
+    await expect(createProposal(ctx.db, { ...base, kind: "wizard" })).rejects.toBeInstanceOf(
+      ProposalError,
+    );
+    await expect(createProposal(ctx.db, { ...base, unsignedTx: "zz" })).rejects.toMatchObject({
+      message: "invalid_unsigned_tx",
+    });
+    await expect(createProposal(ctx.db, { ...base, txHash: "abc" })).rejects.toMatchObject({
+      message: "invalid_tx_hash",
+    });
+    await expect(createProposal(ctx.db, { ...base, required: 0 })).rejects.toMatchObject({
+      message: "invalid_required",
+    });
+    await expect(
+      createProposal(ctx.db, { ...base, expiresAt: new Date(Date.now() - 1000).toISOString() }),
+    ).rejects.toMatchObject({ message: "invalid_expiry" });
+  });
+
+  it("rejects an unknown tenant", async () => {
+    await expect(
+      createProposal(ctx.db, {
+        tenantId: "00000000-0000-0000-0000-000000000000",
+        actor: owner,
+        kind: "payment",
+        description: "x",
+        unsignedTx: tx,
+        txHash: "b".repeat(64),
+        required: 1,
+        expiresAt: future(),
+      }),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe("cancelProposal", () => {
+  it("cancels a pending proposal", async () => {
+    const proposal = await createProposal(ctx.db, {
+      tenantId,
+      actor: owner,
+      kind: "stream",
+      description: "new stream",
+      unsignedTx: tx,
+      txHash: "c".repeat(64),
+      required: 2,
+      expiresAt: future(),
+    });
+
+    await cancelProposal(ctx.db, { tenantId, id: proposal.id, actor: owner });
+    await expect(getProposal(ctx.db, tenantId, proposal.id)).resolves.toMatchObject({
+      status: "cancelled",
+    });
+    await expect(
+      cancelProposal(ctx.db, { tenantId, id: proposal.id, actor: owner }),
+    ).rejects.toMatchObject({ message: "not_pending" });
+  });
+
+  it("scopes lookups to the tenant", async () => {
+    await expect(getProposal(ctx.db, otherTenantId, "missing")).resolves.toBeNull();
+  });
+});

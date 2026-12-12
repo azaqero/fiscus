@@ -27,6 +27,14 @@ import { prepareProvision, ProvisionError, submitProvision, type ProvisionParame
 import { requireCapability } from "./rbac.js";
 import { assignRole, listRoles, revokeRole, RoleError } from "./rolesAdmin.js";
 import { reportInput } from "./reportInput.js";
+import {
+  cancelProposal,
+  createProposal,
+  getProposal,
+  listProposals,
+  PROPOSAL_KINDS,
+  ProposalError,
+} from "./proposals.js";
 import { findOperator, rolesForKey, tenantMembershipsForKey, writeAudit } from "./repo.js";
 import {
   allowedReports,
@@ -92,7 +100,8 @@ function handle(error: unknown) {
   if (
     error instanceof TenantError ||
     error instanceof DirectoryError ||
-    error instanceof RoleError
+    error instanceof RoleError ||
+    error instanceof ProposalError
   ) {
     return { error: error.message, status: error.status };
   }
@@ -282,6 +291,100 @@ app.post("/tenants/:id/submit", async (c) => {
   } catch (error) {
     if (error instanceof ProvisionError) return c.json({ error: error.message }, error.status);
     throw error;
+  }
+});
+
+// --- Approvals queue (M-of-N proposals) ---
+
+const PROPOSAL_CAPABILITY: Record<string, Parameters<typeof requireCapability>[1]> = {
+  payment: "payment:prepare",
+  stream: "stream:manage",
+  policy: "tenant:settings",
+};
+
+function canSeeProposals(roles: Parameters<typeof requireCapability>[0]): boolean {
+  return (
+    requireCapability(roles, "payment:prepare") ||
+    requireCapability(roles, "payment:approve") ||
+    requireCapability(roles, "stream:manage") ||
+    requireCapability(roles, "tenant:settings")
+  );
+}
+
+app.get("/tenants/:id/proposals", async (c) => {
+  const session = sessionOf(c);
+  const id = c.req.param("id");
+  if (!session) return c.json({ error: "unauthorized" }, 401);
+  if (session.activeTenant !== id) return c.json({ error: "forbidden" }, 403);
+  if (!canSeeProposals(session.roles)) return c.json({ error: "forbidden" }, 403);
+  return c.json(await listProposals(db, id));
+});
+
+app.get("/tenants/:id/proposals/:proposalId", async (c) => {
+  const session = sessionOf(c);
+  const id = c.req.param("id");
+  if (!session) return c.json({ error: "unauthorized" }, 401);
+  if (session.activeTenant !== id) return c.json({ error: "forbidden" }, 403);
+  if (!canSeeProposals(session.roles)) return c.json({ error: "forbidden" }, 403);
+  const proposal = await getProposal(db, id, c.req.param("proposalId"));
+  if (!proposal) return c.json({ error: "not_found" }, 404);
+  return c.json(proposal);
+});
+
+app.post("/tenants/:id/proposals", async (c) => {
+  const session = sessionOf(c);
+  const id = c.req.param("id");
+  if (!session) return c.json({ error: "unauthorized" }, 401);
+  if (session.activeTenant !== id) return c.json({ error: "forbidden" }, 403);
+  const body = await c.req.json<{
+    kind?: string;
+    description?: string;
+    unsignedTx?: string;
+    txHash?: string;
+    required?: number;
+    expiresAt?: string;
+  }>();
+  if (!body.kind || !PROPOSAL_KINDS.includes(body.kind as never)) {
+    return c.json({ error: "invalid_kind" }, 400);
+  }
+  const capability = PROPOSAL_CAPABILITY[body.kind];
+  if (!requireCapability(session.roles, capability)) {
+    return c.json({ error: "forbidden" }, 403);
+  }
+  try {
+    const proposal = await createProposal(db, {
+      tenantId: id,
+      actor: session.keyHash,
+      kind: body.kind,
+      description: body.description ?? "",
+      unsignedTx: body.unsignedTx ?? "",
+      txHash: body.txHash ?? "",
+      required: body.required ?? 0,
+      expiresAt: body.expiresAt ?? "",
+    });
+    return c.json(proposal, 201);
+  } catch (error) {
+    const failure = handle(error);
+    return c.json({ error: failure.error }, failure.status);
+  }
+});
+
+app.delete("/tenants/:id/proposals/:proposalId", async (c) => {
+  const session = sessionOf(c);
+  const id = c.req.param("id");
+  if (!session) return c.json({ error: "unauthorized" }, 401);
+  if (session.activeTenant !== id) return c.json({ error: "forbidden" }, 403);
+  if (!canSeeProposals(session.roles)) return c.json({ error: "forbidden" }, 403);
+  try {
+    await cancelProposal(db, {
+      tenantId: id,
+      id: c.req.param("proposalId"),
+      actor: session.keyHash,
+    });
+    return c.json({ ok: true });
+  } catch (error) {
+    const failure = handle(error);
+    return c.json({ error: failure.error }, failure.status);
   }
 });
 

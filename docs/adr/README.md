@@ -22,6 +22,7 @@ rewriting history (supersede old ones explicitly).
 | [0011](0011-platform-backend.md) | Platform operator backend: Hono, CIP-30 auth, RBAC, directory | Accepted (onboarding pending) |
 | [0012](0012-postgres-for-platform.md) | PostgreSQL + Drizzle ORM for the platform backend | Accepted |
 | [0013](0013-wallet-connect-vs-sign-in.md) | Wallet connect vs sign-in: two mechanisms, one entry point | Accepted |
+| [0014](0014-approvals-queue.md) | Approvals queue for M-of-N treasury transactions | Accepted (phase 1) |
 
 ## Convention
 
