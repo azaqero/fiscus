@@ -26,6 +26,23 @@ jobs:
       - run: npm ci
       - run: npx tsc
 
+  on-chain:
+    name: on-chain
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: on-chain
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aiken-lang/setup-aiken@v1
+        with:
+          version: v1.1.24
+      - run: aiken --version
+      - run: aiken check
+      - run: aiken build
+      - name: Publish the blueprint for the consumers
+        run: cp -f plutus.json ../blueprint/plutus.json
+
   platform:
     name: platform
     runs-on: ubuntu-latest

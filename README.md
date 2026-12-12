@@ -41,14 +41,15 @@ When a component provisions a local devnet, its `dev` writes the connection deta
 
 `.github/workflows/ci.yml` runs on every push and pull request:
 
+- **on-chain** — `aiken check` and `aiken build` with the pinned compiler
+  (`v1.1.24`), then the blueprint is copied for the consumers.
 - **core** — install and `tsc` (the `dist` the other jobs import).
 - **platform** — Postgres service, typecheck, the full test suite and `just e2e`
   (two-phase onboarding, role assignment, report exports).
 - **frontend** — typecheck, vitest and `next build`.
 
-Not in CI: the on-chain Aiken build and the devnet/preprod integration run, which
-need the Aiken toolchain, Yaci DevKit and funded keys. Run those locally with
-`just build-on-chain`, `just test-integration` and `just demo`.
+Not in CI: the devnet/preprod integration run, which needs Yaci DevKit and funded
+keys. Run it locally with `just test-integration` and `just demo`.
 
 ## On-chain: Aiken
 
