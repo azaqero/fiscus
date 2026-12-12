@@ -9,7 +9,7 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { createNonceStore } from "./auth/nonce.js";
 import { AuthError, AuthService } from "./auth/service.js";
 import { createSessionStore } from "./auth/session.js";
-import { asOf, type ChainSource, listEvents, refreshFromSource } from "./cache.js";
+import { type ChainSource, refreshFromSource } from "./cache.js";
 import { ChainSourceError, createChainSource, loadChainEnv, providerFromEnv } from "./chainSource.js";
 import { loadConfig } from "./config.js";
 import { applyMigrations, createDb, createPool } from "./db/client.js";
@@ -26,6 +26,7 @@ import { toPdf } from "./pdf.js";
 import { prepareProvision, ProvisionError, submitProvision, type ProvisionParameters } from "./provision.js";
 import { requireCapability } from "./rbac.js";
 import { assignRole, listRoles, revokeRole, RoleError } from "./rolesAdmin.js";
+import { reportInput } from "./reportInput.js";
 import { findOperator, rolesForKey, tenantMembershipsForKey, writeAudit } from "./repo.js";
 import {
   allowedReports,
@@ -421,23 +422,6 @@ if (configuredChainSource) setChainSource(configuredChainSource);
 loadChainEnv();
 const provisionProvider = providerFromEnv();
 
-/**
- * Cache-first report input: serve cached events, and lazily fill from the
- * chain on a miss. A chain failure keeps the cached view instead of failing
- * the report; the explicit refresh endpoint surfaces the error.
- */
-async function reportInput(tenantId: string) {
-  let events = await listEvents(db, tenantId);
-  if (events.length === 0 && chainSource) {
-    try {
-      await refreshFromSource(db, tenantId, chainSource);
-      events = await listEvents(db, tenantId);
-    } catch {
-      // No deployment / provider unavailable: the report stays empty.
-    }
-  }
-  return { events, asOf: await asOf(db, tenantId) };
-}
 
 function isReportType(value: string): value is ReportType {
   return (REPORT_TYPES as readonly string[]).includes(value);
@@ -460,7 +444,7 @@ app.get("/tenants/:id/reports/:type", async (c) => {
   if (!isReportType(type) || !canAccessReport(session.roles, type)) {
     return c.json({ error: "forbidden" }, 403);
   }
-  const input = await reportInput(id);
+  const input = await reportInput(db, id, chainSource);
   return c.json(buildReport(type, input.events, input.asOf));
 });
 
@@ -473,7 +457,7 @@ app.get("/tenants/:id/reports/:type/export", async (c) => {
   if (!isReportType(type) || !canAccessReport(session.roles, type)) {
     return c.json({ error: "forbidden" }, 403);
   }
-  const { events, asOf: synced } = await reportInput(id);
+  const { events, asOf: synced } = await reportInput(db, id, chainSource);
   const report = buildReport(type, events, synced);
 
   if (c.req.query("format") === "pdf") {
