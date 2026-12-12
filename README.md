@@ -72,6 +72,18 @@ live preprod treasury without any extra configuration.
   are IOG `contracts-library` components. Less new on-chain surface, and the
   novel logic is isolated in one policy an auditor can read in a sitting.
 
+## Why now
+
+Cardano's DeFi ecosystem audit (AlphaGrowth, baseline September 2026) scores the
+*multisig, smart accounts and treasury tooling* category at **43.8/100** and
+classifies the gap as a **missing capability**: demand exists, the capability
+does not. The report's own wording is the brief:
+
+> "Handing an allocator or auditor a policy-controlled disbursement trail by
+> default."
+
+Fiscus is that trail. See [References](#references).
+
 ## Architecture
 
 ```
@@ -270,3 +282,13 @@ The active network is controlled by a single variable — `CARDANO_NETWORK` in [
 CARDANO_NETWORK=preprod
 ```
 To target a different network, edit that one line to `preview`, `preprod`, or `mainnet` and re-run your component's `just` task. Public networks also require a [Demeter](https://demeter.run) API key for that network (`DEMETER_API_KEY`) — set it alongside `CARDANO_NETWORK` in `.env`.
+
+## References
+
+- AlphaGrowth, *Cardano DeFi ecosystem audit* (baseline September 2026):
+  [report](https://bafybeibw2hkvqy7bjb3j2rvirhexgf42prquwm4ci4qpcjk2zox7n3axpa.ipfs.inbrowser.link/)
+- Cardano DevX Hackathon, rules and kickoff: <https://alwaystrue.io/hackathon>
+- IOG `contracts-library`: <https://github.com/input-output-hk/contracts-library>
+- `cardano-init`: <https://github.com/input-output-hk/cardano-init>
+- Protocol specification: [`spec/`](spec/) · decisions: [`docs/adr/`](docs/adr/) ·
+  security evidence: [`SECURITY.md`](SECURITY.md)
