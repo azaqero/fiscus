@@ -1,7 +1,8 @@
 # On-chain component (Aiken + contracts-library, beta)
 # Prefer a locally built `aiken` over the aikup musl build, which can crash with
-# "Illegal instruction" on some CPUs. Harmless when ~/.cargo/bin is absent.
-export PATH := env_var("HOME") + "/.cargo/bin:" + env_var("PATH")
+# "Illegal instruction" on some CPUs. Only prepend it when that binary exists,
+# so a judge's own Aiken installation is used instead of a stale one.
+export PATH := shell("if [ -x \"$HOME/.cargo/bin/aiken\" ]; then printf '%s' \"$HOME/.cargo/bin:$PATH\"; else printf '%s' \"$PATH\"; fi")
 
 # Part of fiscus
 #

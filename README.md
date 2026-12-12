@@ -153,6 +153,16 @@ PLATFORM_TEST_DB_URL=postgres://fiscus:fiscus@localhost:5432/fiscus just test-pl
 `just -f <dir>/Justfile --list` and run one directly, e.g.
 `just -f devnet/Justfile dev`.
 
+## Tests
+
+| Suite | Command | Cases |
+|---|---|---|
+| Receipt validator (Aiken) | `just test-on-chain` | 22 checks |
+| Cap accounting + deployment records | `just test-off-chain` | 10 |
+| Frontend (typecheck + component tests) | `just test-frontend` | 39 |
+| Platform (opt-in, needs PostgreSQL) | `PLATFORM_TEST_DB_URL=… just test-platform` | 122 |
+| Devnet end-to-end | `just test-integration` / `just demo` | smoke + treasury integration (11 checks) |
+
 ## CI
 
 `.github/workflows/ci.yml` runs on every push and pull request:

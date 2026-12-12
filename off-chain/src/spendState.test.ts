@@ -75,4 +75,79 @@ describe("spendState", () => {
       }),
     ).toThrow(/period-cap/);
   });
+
+  it("adds each spend to the accumulator of the same period", () => {
+    const seq = [3n, 3n, 3n, 3n, 3n];
+    let accSpend = 60;
+    for (const spend of seq) {
+      const next = nextSpendDatum({
+        currentDatum: roundTrip(2_000, accSpend),
+        periodLimitScriptHash: PERIOD_SPENDER,
+        spendLovelace: spend,
+        validFrom: 1_500,
+        intervalMs: 1_000,
+      });
+      const entry = next.spenders.find((s) => s.scriptHash === PERIOD_SPENDER);
+      expect(entry?.data).toEqual(
+        spendingPeriodStateToData({ period: 2_000, accSpend: accSpend + Number(spend) }),
+      );
+      accSpend += Number(spend);
+    }
+    expect(accSpend).toBe(75);
+  });
+
+  it("a spend at the bucket boundary starts the next period", () => {
+    const next = nextSpendDatum({
+      currentDatum: roundTrip(2_000, 10),
+      periodLimitScriptHash: PERIOD_SPENDER,
+      spendLovelace: 5n,
+      validFrom: 3_000,
+      intervalMs: 1_000,
+    });
+    const entry = next.spenders.find((s) => s.scriptHash === PERIOD_SPENDER);
+    expect(entry?.data).toEqual(spendingPeriodStateToData({ period: 4_000, accSpend: 5 }));
+  });
+
+  it("rolls over between two spends in different periods", () => {
+    const lastOfPeriod = nextSpendDatum({
+      currentDatum: roundTrip(2_000, 10),
+      periodLimitScriptHash: PERIOD_SPENDER,
+      spendLovelace: 5n,
+      validFrom: 2_900,
+      intervalMs: 1_000,
+    });
+    const firstOfNext = lastOfPeriod.spenders.find(
+      (s) => s.scriptHash === PERIOD_SPENDER,
+    );
+    expect(firstOfNext?.data).toEqual(
+      spendingPeriodStateToData({ period: 3_000, accSpend: 5 }),
+    );
+
+    // Feed that state forward: a spend in the next period starts from zero.
+    const second = nextSpendDatum({
+      currentDatum: roundTrip(3_000, 5),
+      periodLimitScriptHash: PERIOD_SPENDER,
+      spendLovelace: 7n,
+      validFrom: 3_100,
+      intervalMs: 1_000,
+    });
+    const entry = second.spenders.find((s) => s.scriptHash === PERIOD_SPENDER);
+    expect(entry?.data).toEqual(spendingPeriodStateToData({ period: 4_000, accSpend: 7 }));
+  });
+
+  it("is deterministic for the same input", () => {
+    const options = {
+      currentDatum: roundTrip(2_000, 10),
+      periodLimitScriptHash: PERIOD_SPENDER,
+      spendLovelace: 5n,
+      validFrom: 1_500,
+      intervalMs: 1_000,
+    };
+    expect(nextSpendDatum(options)).toEqual(nextSpendDatum(options));
+  });
+
+  it("refuses a non-positive interval", () => {
+    expect(() => periodEnd(1_000, 0)).toThrow(/positive/);
+    expect(() => periodEnd(1_000, -5)).toThrow(/positive/);
+  });
 });

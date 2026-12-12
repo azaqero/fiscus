@@ -23,6 +23,33 @@ The platform backend (`platform/`) is **not** in the trust path: it never holds
 a key and cannot move funds. A compromise there costs roles and metadata, not
 the treasury. This is deliberate and is why billing has no on-chain contract.
 
+## Threat model
+
+**Assets:** treasury funds, the integrity of the receipt trail, the auditor's
+identity, the policy parameters (cap, allowlist, threshold, categories), and the
+signers' keys.
+
+**Actors:** signers/admin (trusted to sign, not trusted to follow the rules),
+beneficiaries (untrusted), auditor (read-only), platform operator (untrusted for
+funds), chain provider (untrusted for truth), external attacker.
+
+| Threat | Where it is stopped | Mechanism |
+|---|---|---|
+| A signer overspends | wallet validator | cumulative period cap; refusal is on chain |
+| Two signers collude to drain | wallet + cap + allowlist | the cap bounds the period and the allowlist bounds the destination; Close returns the balance to the admin and burns the NFT |
+| A payer skips the audit trail | receipt policy | one receipt per watched-source spend, forced to the auditor, no burn |
+| A payer mislabels an expense | receipt policy | the category is a policy parameter and must match the inline datum |
+| Funds go to an attacker's address | allowlist spender | destination must be allowlisted; the change returns to the admin |
+| A forged approval in the browser | platform (outside the trust path) | witnesses are attributed by session key hash; the platform never holds a key |
+| An operator grants itself tenant powers | platform | segregation of duties and role validation, with tests |
+| The provider lies | provider | the validator is the source of truth; a provider can delay or hide, not forge |
+| A signer key is compromised | out of scope | 2-of-3 means one key is not enough; a compromised quorum is unrecoverable by design |
+| A reused library bug | dependency | disclosed (beta, unaudited); the surface is limited to the library components |
+
+The platform is deliberately **not** in this list as a custody or signing
+component: it cannot move funds, so its compromise costs metadata and roles, not
+the treasury.
+
 ## Attack matrix
 
 Run on a local Yaci devnet with `just demo` (see *Reproduce*). The malicious

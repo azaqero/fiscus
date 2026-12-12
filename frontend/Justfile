@@ -29,9 +29,10 @@ dev: _install _dep sync-deployments
 build: _install _dep sync-deployments
     npm run build
 
-# Type-check only.
+# Type-check and component tests (the aggregate `just test` runs this).
 test: _install _dep sync-deployments
     npm run typecheck
+    npm test
 
 clean:
     @rm -rf node_modules .next public/deployments
