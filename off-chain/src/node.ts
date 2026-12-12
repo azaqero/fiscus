@@ -5,7 +5,6 @@ import {
   customNetwork,
   MeshWallet,
   type NetworkInput,
-  YaciProvider,
 } from "@meshsdk/core";
 import {
   createProvider,
@@ -202,10 +201,32 @@ export async function waitForTx(
 }
 
 /**
+ * Wait until an address has at least one spendable UTxO. After a faucet top-up
+ * the wallet and the indexer can disagree for a few seconds: the top-up was
+ * accepted but not yet indexed, so the next step sees an empty wallet. Poll the
+ * provider instead of trusting the first read.
+ */
+export async function waitForUtxo(
+  provider: ChainProvider,
+  address: string,
+  timeoutMs = 180_000,
+): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    try {
+      if ((await provider.fetchAddressUTxOs(address)).length > 0) return;
+    } catch {
+      // provider not ready yet
+    }
+    await wait(2000);
+  }
+  throw new Error(`no UTxO arrived at ${address} within ${timeoutMs} ms`);
+}
+
+/**
  * Wait until the chain (its latest block) reaches `time` (POSIX ms), so a
  * validity range starting there is accepted.
- */
-export async function waitUntil(
+ */export async function waitUntil(
   provider: ChainProvider,
   time: number,
   timeoutMs = 600_000,
@@ -232,8 +253,14 @@ export async function topupOnDevnet(
   address: string,
   ada: string,
 ): Promise<boolean> {
-  if (provider instanceof YaciProvider) {
-    await provider.addressTopup(address, ada);
+  // Capability check, not `instanceof`: `@fiscus/core` and `off-chain` each
+  // resolve their own copy of `@meshsdk/core`, so the same YaciProvider object
+  // fails an instanceof check across the package boundary even though it has
+  // the method. Duck-typing keeps the seam working regardless of deduplication.
+  const topup = (provider as { addressTopup?: (a: string, amount: string) => Promise<void> })
+    .addressTopup;
+  if (typeof topup === "function") {
+    await topup.call(provider, address, ada);
     return true;
   }
   return false;

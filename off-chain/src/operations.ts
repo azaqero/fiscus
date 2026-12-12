@@ -515,10 +515,23 @@ export async function closeTreasury(
   const utxos = await ctx.provider.fetchAddressUTxOs(address);
   if (utxos.length === 0) throw new Error("No treasury UTxO found (already closed?).");
 
+  // Some indexers (Yaci Store) report both a datum hash and an inline datum on
+  // the same UTxO, and the reported hash does not always match the inline
+  // bytes. The inline datum is authoritative for a script spend: drop the stale
+  // hash so Mesh recomputes it instead of refusing the input.
+  const found = utxos[0]!;
+  const walletUtxo = found.output.plutusData
+    ? { ...found, output: { ...found.output, dataHash: undefined } }
+    : found;
+
+  // Close deregisters any delegated withdrawal scripts the wallet minted, or
+  // the certificate set is incomplete and the spend fails in the validator.
+  const spenders = spenderScriptsFor(deployment);
   const parts = walletCloseParts({
     script: walletScriptFor(deployment),
     walletTokenName: wallet.tokenName,
-    walletUtxo: utxos[0]!,
+    walletUtxo,
+    deregisterScripts: [spenders.periodLimit, spenders.allowlist],
     admin: { kind: "key", hash: deployment.parameters.admin } as never,
   });
   return submit(ctx, parts, options.signers);

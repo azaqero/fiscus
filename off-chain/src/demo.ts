@@ -13,7 +13,7 @@ import {
   loadDeployment,
   type TenantParameters,
 } from "./deployment.js";
-import { createWalletFromEnv, loadEnv, topupOnDevnet, waitUntil } from "./node.js";
+import { createWalletFromEnv, loadEnv, topupOnDevnet, waitForUtxo, waitUntil } from "./node.js";
 import { onboard, onboardContext } from "./onboard.js";
 import {
   applyWalletConfig,
@@ -61,6 +61,9 @@ async function main() {
   await waitForDevnet(provider);
   const payerAddress = await wallet.getChangeAddress();
   await topupOnDevnet(provider, payerAddress, "10000");
+  // The faucet accepts the top-up before the indexer serves it. Wait for the
+  // UTxO to be visible so onboarding does not start with an empty wallet.
+  await waitForUtxo(provider, payerAddress);
 
   const member2 = keyWallet(2);
   const member3 = keyWallet(3);

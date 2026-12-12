@@ -5,6 +5,48 @@ outflows, salary/grant streams, and an on-chain disbursement-receipt audit
 trail. See [`spec/`](spec/) for the protocol specification and
 [`spec/roles.md`](spec/roles.md) for the role model.
 
+**The one idea:** every outflow from the treasury mints exactly one
+`disbursement_receipt` token, with a category forced by the minting policy and
+an output paid to the auditor. The audit trail is not an app query — it is a
+UTxO the payer cannot skip, redirect or mislabel.
+
+## Team
+
+Solo submission — Gustavo (`@azaqero` on GitHub).
+
+## Live on Preprod
+
+Deployed on the Cardano **preprod** testnet. Parameters: 2-of-3 signers, a
+50 ADA cap per 5-minute period (a compressed demo bucket; the production
+interval is 30 days), and a recipient allowlist.
+
+| Role | Script address / policy ID |
+|---|---|
+| Treasury (smart wallet) | `addr_test1wqwqkndlra6uxuzs5fuj9msck9wzem773mhqzlp4qjnll2syeaxl2` |
+| Treasury NFT policy | `1c0b4dbf1f75c37050a27922ee18b15c2cefde8eee017c3504a7ffaa` (asset name `fiscus-preprod`) |
+| Period-limit spender (cap) | `stake_test17qcenmnduneyu77ujaxqucukk4u8ejzehealf4kpmzsyllslzl7sc` — hash `3199ee6de4f24e7bdc974c0e6396b5787cc859be7bf4d6c1d8a04ffe` |
+| Allowlist spender | `stake_test17pwsw5drt0vcp4g3dk46k9aay8hm3qr3lgennz2xrg56yqcuuu5dt` — hash `5d0751a35bd980d5116dabab17bd21efb88071fa333989461a29a203` |
+| Settings policy (typed `WalletConfig`) | `fbcc9e1ba1f301e9204f963d592e5aa5624c3ccfc9082d0adda778c1` |
+| Disbursement receipt policy | `2d80c9a9b241dbda636021c39f0e662bdf1d18e5eeb22fb7c4995d24` |
+| Vesting (global linear stream) | `addr_test1wq3dukum8kmu960hemu584wg5mnxwxf3zsege9nkya4ghvg0mmkaq` — spend validator, **no minting policy** (it mints nothing) |
+
+Treasury parameters, signer key hashes, allowlist and the onboarding
+transaction hashes are in [`deployments/preprod.json`](deployments/preprod.json).
+Verify the deployment read-only against the chain with `just verify preprod`.
+
+## Run the app in one command
+
+```bash
+cp .env.example .env          # once; leave DEMETER_API_KEY blank if you use the UI
+just frontend                 # installs, syncs the deployment record, serves
+```
+
+Open <http://localhost:3000>, connect a CIP-30 wallet (Lace or Eternl on
+preprod) and paste a Blockfrost-compatible provider URL in the settings panel
+(Demeter preprod works; the key is entered at runtime and never committed).
+The app reads the tenant record from `deployments/preprod.json`, so it shows the
+live preprod treasury without any extra configuration.
+
 ## Architecture
 
 ```
@@ -29,6 +71,14 @@ fiscus/
 just build    # Build all components (on-chain first, so the blueprint exists)
 just test     # Build the blueprint, then run every component's tests in order
 just clean    # Remove build artifacts
+```
+
+`just test` runs on a bare machine: the platform suite needs PostgreSQL, so it is
+opt-in through `PLATFORM_TEST_DB_URL`. With the variable unset the aggregate logs
+that the platform tests were skipped and finishes green; to run them:
+
+```bash
+PLATFORM_TEST_DB_URL=postgres://fiscus:fiscus@localhost:5432/fiscus just test-platform
 ```
 
 ## Development

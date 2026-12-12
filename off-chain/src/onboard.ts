@@ -99,10 +99,16 @@ export async function onboardContext(deployment: Deployment): Promise<OnboardCon
   return { deployment, wallet, provider, builder, env: env.env };
 }
 
-async function firstUtxo(wallet: MeshWallet): Promise<UTxO> {
+async function firstUtxo(wallet: MeshWallet, provider: ChainProvider): Promise<UTxO> {
+  // The wallet keeps its own UTxO set, which can lag behind the provider after
+  // a faucet top-up on a local devnet. Fall back to the provider's view rather
+  // than failing with an empty wallet while the chain already has funds.
   const utxos = await wallet.getUtxos();
-  if (!utxos || utxos.length === 0) throw new Error("The wallet has no UTxOs");
-  return utxos[0]!;
+  if (utxos && utxos.length > 0) return utxos[0]!;
+  const address = await wallet.getChangeAddress();
+  const fromProvider = await provider.fetchAddressUTxOs(address);
+  if (fromProvider.length > 0) return fromProvider[0]!;
+  throw new Error("The wallet has no UTxOs");
 }
 
 async function submit(
@@ -133,7 +139,7 @@ async function submit(
 /** Step 1: launch the typed Settings holding WalletConfig. */
 export async function stepSettings(ctx: OnboardContext) {
   const { deployment, wallet, builder } = ctx;
-  const seed = await firstUtxo(wallet);
+  const seed = await firstUtxo(wallet, ctx.provider);
   deployment.scripts.settings = {
     seed: { txHash: seed.input.txHash, outputIndex: seed.input.outputIndex },
     tokenName: SETTINGS_TOKEN_NAME,
@@ -159,7 +165,7 @@ export async function stepSettings(ctx: OnboardContext) {
 /** Step 2: mint the treasury NFT (registers both spender scripts). */
 export async function stepWallet(ctx: OnboardContext) {
   const { deployment, wallet, builder } = ctx;
-  const seed = await firstUtxo(wallet);
+  const seed = await firstUtxo(wallet, ctx.provider);
   deployment.scripts.wallet = {
     seed: { txHash: seed.input.txHash, outputIndex: seed.input.outputIndex },
     tokenName: stringToHex(`fiscus-${deployment.tenant}`),
@@ -249,14 +255,15 @@ export async function onboard(options: OnboardOptions): Promise<Deployment> {
       console.log("  · devnet wallet empty; topping up from the faucet");
       await topupOnDevnet(ctx.provider, address, "10000");
       // MeshWallet caches UTxOs for ~10 s and a faucet tx is not submitted by
-      // this wallet, so recreate it and wait for the funding to be indexed.
-      ctx = await onboardContext(deployment);
+      // this wallet, so wait on the provider, then rebuild the wallet so it
+      // initializes from the funded address.
       const deadline = Date.now() + 60_000;
       while (Date.now() < deadline) {
         const funded = await ctx.provider.fetchAddressUTxOs(address);
         if (funded.length > 0) break;
         await new Promise((r) => setTimeout(r, 2_000));
       }
+      ctx = await onboardContext(deployment);
     }
   }
 
