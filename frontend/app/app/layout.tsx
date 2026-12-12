@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import OrgSelector from "@/components/OrgSelector";
-import { SCREEN_META, screenGroups, screenPath } from "@/lib/auth/roles";
+import { canSee, SCREEN_META, screenGroups, screenPath } from "@/lib/auth/roles";
 import { useSession } from "@/lib/auth/session";
 import { api } from "@/lib/api";
 import { useWallet } from "@/lib/wallet";
@@ -23,9 +23,13 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   }, [loading, session, router]);
 
   const tenantId = session?.activeTenant ?? null;
+  const canApprove = session ? canSee(session.roles, "approvals") : false;
 
   useEffect(() => {
-    if (!tenantId) return;
+    if (!tenantId || !canApprove) {
+      setPendingApprovals(0);
+      return;
+    }
     let active = true;
     const load = () => {
       api
@@ -52,7 +56,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       clearInterval(poll);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [tenantId]);
+  }, [tenantId, canApprove]);
 
   if (loading) {
     return (
