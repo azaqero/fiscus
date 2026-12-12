@@ -115,6 +115,6 @@ preprod treasury is public:
 |---|---|
 | 2-of-3 floor, period cap and allowlist are refused on chain | the refusal rows above; `just demo` reproduces them |
 | One receipt per outflow, enforced category, fixed auditor | the auditor address holds one receipt per payout/funding/claim; `just verify preprod` lists them |
-| The label cannot be spoofed | `on-chain/validators/receipt.ak` (12 tests, `just test-on-chain`) |
+| The label cannot be spoofed | `on-chain/validators/receipt.ak` (22 tests, `just test-on-chain`) |
 | Treasury and vesting are reused, not reimplemented | `docs/adr/0001`, README "contracts-library (beta)" |
 | The deployment is live on preprod | `deployments/preprod.json`, `just verify preprod` |

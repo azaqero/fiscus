@@ -127,8 +127,12 @@ fn mock_output(address, value) -> Output {
 }
 
 fn mock_source_input(hash) -> Input {
+  mock_source_input_at(hash, 0)
+}
+
+fn mock_source_input_at(hash, index) -> Input {
   Input {
-    output_reference: OutputReference { transaction_id: #"00", output_index: 0 },
+    output_reference: OutputReference { transaction_id: #"00", output_index: index },
     output: mock_output(from_script(hash), from_lovelace(5_000_000)),
   }
 }
@@ -259,5 +263,112 @@ test fail_mint_other_policy() fail {
   run_mint(Transaction {
     ..base_tx(),
     mint: from_asset(other_hash, receipt_name, 1),
+  })
+}
+
+// More than one watched source spent in the same transaction: still one
+// receipt, and the policy must not require every source to appear.
+test success_two_sources_spent() {
+  run_mint(Transaction {
+    ..base_tx(),
+    inputs: [
+      mock_source_input_at(treasury_hash, 0),
+      mock_source_input_at(vesting_hash, 1),
+    ],
+  })
+}
+
+// Any category in the configured list is accepted, not just "payroll".
+test success_recovery_category() {
+  let recovery = Output {
+    address: from_verification_key(auditor_hash),
+    value: from_asset(receipt_policy, receipt_name, 1),
+    datum: InlineDatum(ReceiptDatum { category: "recovery" }),
+    reference_script: None,
+  }
+  run_mint(Transaction { ..base_tx(), outputs: [recovery] })
+}
+
+// Two outputs could both look like the receipt; the rule is exactly one.
+test fail_two_receipt_outputs() fail {
+  let second = Output {
+    address: from_verification_key(auditor_hash),
+    value: from_asset(receipt_policy, receipt_name, 1),
+    datum: InlineDatum(ReceiptDatum { category: "payroll" }),
+    reference_script: None,
+  }
+  run_mint(Transaction {
+    ..base_tx(),
+    outputs: [receipt_output_to(auditor_hash), second],
+  })
+}
+
+// The inline datum must decode as a ReceiptDatum; arbitrary data is rejected.
+test fail_malformed_datum() fail {
+  let bad = Output {
+    address: from_verification_key(auditor_hash),
+    value: from_asset(receipt_policy, receipt_name, 1),
+    datum: InlineDatum(42),
+    reference_script: None,
+  }
+  run_mint(Transaction { ..base_tx(), outputs: [bad] })
+}
+
+// The auditor is a verification key. A script credential with the same bytes
+// must not be accepted as the destination.
+test fail_auditor_script_credential() fail {
+  let to_script = Output {
+    address: from_script(auditor_hash),
+    value: from_asset(receipt_policy, receipt_name, 1),
+    datum: InlineDatum(ReceiptDatum { category: "payroll" }),
+    reference_script: None,
+  }
+  run_mint(Transaction { ..base_tx(), outputs: [to_script] })
+}
+
+// The auditor output must carry exactly one receipt unit, not two.
+test fail_receipt_quantity_two() fail {
+  let doubled = Output {
+    address: from_verification_key(auditor_hash),
+    value: from_asset(receipt_policy, receipt_name, 2),
+    datum: InlineDatum(ReceiptDatum { category: "payroll" }),
+    reference_script: None,
+  }
+  run_mint(Transaction { ..base_tx(), outputs: [doubled] })
+}
+
+// The minted asset name is part of the receipt identity.
+test fail_wrong_asset_name() fail {
+  run_mint(Transaction {
+    ..base_tx(),
+    mint: from_asset(receipt_policy, "other", 1),
+  })
+}
+
+// More than one unit minted is not a one-shot receipt.
+test fail_mint_quantity_three() fail {
+  run_mint(Transaction {
+    ..base_tx(),
+    mint: from_asset(receipt_policy, receipt_name, 3),
+  })
+}
+
+// Paying the auditor without the receipt token does not satisfy the rule.
+test fail_receipt_output_without_token() fail {
+  run_mint(Transaction {
+    ..base_tx(),
+    outputs: [mock_output(from_verification_key(auditor_hash), from_lovelace(2_000_000))],
+  })
+}
+
+// The auditor may receive other outputs (e.g. a plain payment). Only one output
+// must carry the receipt token; the rule is not "the auditor gets nothing else".
+test success_auditor_gets_other_output() {
+  run_mint(Transaction {
+    ..base_tx(),
+    outputs: [
+      receipt_output_to(auditor_hash),
+      mock_output(from_verification_key(auditor_hash), from_lovelace(2_000_000)),
+    ],
   })
 }
