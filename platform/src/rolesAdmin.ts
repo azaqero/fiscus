@@ -23,10 +23,18 @@ export class RoleError extends Error {
 
 const KEY_HASH = /^[0-9a-f]{56}$/i;
 
+/**
+ * Platform-level roles (the vendor operator) are never assigned through a
+ * tenant's role endpoint — they live in the operators table. Granting them here
+ * would let a tenant owner mint platform capabilities (tenant lifecycle).
+ */
+const PLATFORM_ROLES: readonly string[] = ["operator"];
+
 function validate(keyHash: string, role: string): { keyHash: string; role: string } {
   const normalized = keyHash.trim().toLowerCase();
   if (!KEY_HASH.test(normalized)) throw new RoleError("invalid_key_hash");
   if (!(ROLES as readonly string[]).includes(role)) throw new RoleError("invalid_role");
+  if (PLATFORM_ROLES.includes(role)) throw new RoleError("platform_role_not_assignable", 403);
   return { keyHash: normalized, role };
 }
 

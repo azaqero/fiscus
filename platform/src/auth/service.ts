@@ -77,11 +77,19 @@ export class AuthService {
     const rows = await this.deps.lookupRoles(keyHash);
     if (rows.length === 0) throw new AuthError("no_access", 403);
 
+    // Roles are tenant-scoped: a multi-tenant user must not carry roles from one
+    // tenant into another. The active tenant is the first membership; switching
+    // recomputes the roles for the chosen tenant.
+    const activeTenant = rows[0]!.tenantId;
+    const roles = rows
+      .filter((row) => row.tenantId === activeTenant)
+      .map((row) => row.role) as Role[];
+
     const session = this.cfg.sessions.create({
       keyHash,
       kind: "user",
-      roles: rows.map((r) => r.role) as Role[],
-      activeTenant: rows[0].tenantId,
+      roles,
+      activeTenant,
     });
     await this.deps.audit({
       actor: keyHash,

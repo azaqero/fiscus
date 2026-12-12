@@ -72,6 +72,12 @@ describe("assignRole", () => {
     ).rejects.toBeInstanceOf(RoleError);
   });
 
+  it("refuses to assign the platform operator role from a tenant", async () => {
+    await expect(
+      assignRole(ctx.db, { tenantId, actor: owner, keyHash: member, role: "operator" }),
+    ).rejects.toMatchObject({ status: 403, message: "platform_role_not_assignable" });
+  });
+
   it("rejects an unknown tenant", async () => {
     await expect(
       assignRole(ctx.db, {

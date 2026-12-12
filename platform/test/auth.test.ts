@@ -85,6 +85,20 @@ describe("AuthService", () => {
     expect(session.activeTenant).toBe("t1");
   });
 
+  it("scopes a multi-tenant user's roles to the active tenant", async () => {
+    const { svc } = makeService({
+      lookupRoles: async () => [
+        { tenantId: "t1", role: "owner" },
+        { tenantId: "t2", role: "signer" },
+      ],
+    });
+    const { nonce } = svc.issueChallenge();
+    const session = await svc.login({ nonce, signature: sig, address: "addr" });
+    expect(session.activeTenant).toBe("t1");
+    expect(session.roles).toEqual(["owner"]);
+    expect(session.roles).not.toContain("signer");
+  });
+
   it("consumes a nonce only once", async () => {
     const { svc } = makeService({ operatorAllowlist: ["kh1"] });
     const { nonce } = svc.issueChallenge();

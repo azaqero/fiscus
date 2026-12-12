@@ -100,6 +100,22 @@ function require(
   return { error: false as const, session };
 }
 
+/**
+ * Platform lifecycle routes are for the vendor operator only. Requiring the
+ * operator kind (not just the capability) is defense in depth against a tenant
+ * role that happens to grant a platform capability.
+ */
+function requireOperator(
+  c: Parameters<typeof getCookie>[0],
+  capability: Parameters<typeof requireCapability>[1],
+) {
+  const session = sessionOf(c);
+  if (!session) return { error: true as const, status: 401 as const };
+  if (session.kind !== "operator") return { error: true as const, status: 403 as const };
+  if (!requireCapability(session.roles, capability)) return { error: true as const, status: 403 as const };
+  return { error: false as const, session };
+}
+
 function handle(error: unknown) {
   if (
     error instanceof TenantError ||
@@ -184,7 +200,7 @@ app.post("/session/tenant", async (c) => {
 // --- Tenant lifecycle (operator) ---
 
 app.post("/tenants", async (c) => {
-  const guard = require(c, "tenant:create");
+  const guard = requireOperator(c, "tenant:create");
   if (guard.error) return c.json({ error: "unauthorized" }, guard.status);
   const body = await c.req.json<{ name: string; network: string; ownerKeyHash: string }>();
   try {
@@ -215,7 +231,7 @@ app.get("/tenants/:id", async (c) => {
 });
 
 app.patch("/tenants/:id", async (c) => {
-  const guard = require(c, "tenant:update");
+  const guard = requireOperator(c, "tenant:update");
   if (guard.error) return c.json({ error: "unauthorized" }, guard.status);
   const body = await c.req.json<{ name: string }>();
   try {
@@ -232,7 +248,7 @@ app.patch("/tenants/:id", async (c) => {
 });
 
 app.post("/tenants/:id/suspend", async (c) => {
-  const guard = require(c, "tenant:suspend");
+  const guard = requireOperator(c, "tenant:suspend");
   if (guard.error) return c.json({ error: "unauthorized" }, guard.status);
   try {
     return c.json(await suspendTenant(db, { id: c.req.param("id"), actor: guard.session.keyHash }));
@@ -243,7 +259,7 @@ app.post("/tenants/:id/suspend", async (c) => {
 });
 
 app.post("/tenants/:id/archive", async (c) => {
-  const guard = require(c, "tenant:archive");
+  const guard = requireOperator(c, "tenant:archive");
   if (guard.error) return c.json({ error: "unauthorized" }, guard.status);
   try {
     return c.json(await archiveTenant(db, { id: c.req.param("id"), actor: guard.session.keyHash }));
@@ -256,7 +272,7 @@ app.post("/tenants/:id/archive", async (c) => {
 // --- Two-phase onboarding (operator prepares, Owner signs) ---
 
 app.post("/tenants/:id/provision", async (c) => {
-  const guard = require(c, "tenant:create");
+  const guard = requireOperator(c, "tenant:create");
   if (guard.error) return c.json({ error: "unauthorized" }, guard.status);
   if (!provisionProvider) return c.json({ error: "chain_provider_not_configured" }, 501);
   const body = await c.req.json<{
@@ -279,7 +295,7 @@ app.post("/tenants/:id/provision", async (c) => {
 });
 
 app.post("/tenants/:id/submit", async (c) => {
-  const guard = require(c, "tenant:create");
+  const guard = requireOperator(c, "tenant:create");
   if (guard.error) return c.json({ error: "unauthorized" }, guard.status);
   if (!provisionProvider) return c.json({ error: "chain_provider_not_configured" }, 501);
   const body = await c.req.json<{ step?: string; tx?: string }>();
