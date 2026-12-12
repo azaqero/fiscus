@@ -41,6 +41,7 @@ import ApprovalsView from "@/components/ApprovalsView";
 import PaymentForm from "@/components/PaymentForm";
 import DirectoryView from "@/components/DirectoryView";
 import RolesView from "@/components/RolesView";
+import StreamForm from "@/components/StreamForm";
 
 type Status = { kind: "idle" | "busy" | "ok" | "error"; message?: string };
 
@@ -446,6 +447,21 @@ export default function ScreenView({ screen }: { screen: ScreenKey }) {
       const canClaim = own;
       body = (
         <section className="streams">
+          {screen === "payroll" && permission === "edit" && (
+            <section className="position">
+              <span className="eyebrow">Create a stream</span>
+              <p className="hint">
+                Funds a vesting stream from the treasury. It counts toward the period cap
+                and mints a receipt; it needs {deployment.parameters.threshold} signatures
+                before it can be submitted.
+              </p>
+              <StreamForm
+                tenantId={tenant.id}
+                deployment={deployment}
+                providerUrl={snapshot.providerUrl}
+              />
+            </section>
+          )}
           <div className="hero">
             <span className="eyebrow">
               {own ? "Your streams" : "Streams"} · claimable now

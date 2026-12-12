@@ -6,7 +6,12 @@ import { api, type DirectoryPerson } from "@/lib/api";
 import DirectoryView from "@/components/DirectoryView";
 
 vi.mock("@/lib/api", () => ({
-  api: { directory: vi.fn(), updatePerson: vi.fn() },
+  api: {
+    directory: vi.fn(),
+    updatePerson: vi.fn(),
+    createPerson: vi.fn(),
+    addAddress: vi.fn(),
+  },
 }));
 
 const person: DirectoryPerson = {
@@ -20,6 +25,8 @@ describe("DirectoryView", () => {
   beforeEach(() => {
     vi.mocked(api.directory).mockResolvedValue([person]);
     vi.mocked(api.updatePerson).mockResolvedValue({ ...person, displayName: "Gustavo" });
+    vi.mocked(api.createPerson).mockResolvedValue({ ...person, id: "p2", displayName: "Nuevo" });
+    vi.mocked(api.addAddress).mockResolvedValue(person);
   });
 
   it("renames a person", async () => {
@@ -32,6 +39,29 @@ describe("DirectoryView", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(api.updatePerson).toHaveBeenCalledWith("t1", "p1", "Gustavo");
+  });
+
+  it("creates a person", async () => {
+    const user = userEvent.setup();
+    render(<DirectoryView tenantId="t1" canWrite />);
+
+    await user.type(await screen.findByLabelText("New person name"), "Nuevo");
+    await user.click(screen.getByRole("button", { name: "Add person" }));
+
+    expect(api.createPerson).toHaveBeenCalledWith("t1", { displayName: "Nuevo" });
+  });
+
+  it("adds an address to a person", async () => {
+    const user = userEvent.setup();
+    render(<DirectoryView tenantId="t1" canWrite />);
+
+    await user.type(
+      await screen.findByLabelText("New address for Firmante 2"),
+      "addr_test1new",
+    );
+    await user.click(screen.getByRole("button", { name: "Add address" }));
+
+    expect(api.addAddress).toHaveBeenCalledWith("t1", "p1", { address: "addr_test1new" });
   });
 
   it("is read-only without the capability", async () => {
