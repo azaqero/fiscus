@@ -28,6 +28,7 @@ import {
 import {
   depositParts,
   receiptParamsFor,
+  settingsAddressFor,
   walletAddressFor,
   walletScriptHashFor,
 } from "./treasury.js";
@@ -99,6 +100,26 @@ export async function fetchTreasuryUtxo(
     u.output.amount.some((a) => a.unit === unit && a.quantity !== "0"),
   );
   return match ? withInlineDatum(match) : null;
+}
+
+/**
+ * The live settings UTxO: find it by address and settings token. The deployment
+ * seed is not a reliable locator — onboarding updates spend it and leave the
+ * record pointing at a stale output.
+ */
+export async function fetchSettingsUtxo(
+  provider: AddressUtxoProvider,
+  deployment: Deployment,
+): Promise<UTxO | null> {
+  const settings = deployment.scripts.settings;
+  if (!settings) return null;
+  const unit = unitOf(settings.policyId, settings.tokenName);
+  const utxos = await provider.fetchAddressUTxOs(settingsAddressFor(deployment));
+  return (
+    utxos.find((utxo) =>
+      utxo.output.amount.some((asset) => asset.unit === unit && asset.quantity !== "0"),
+    ) ?? null
+  );
 }
 
 export async function fetchTreasuryBalance(

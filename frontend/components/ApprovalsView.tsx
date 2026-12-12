@@ -55,7 +55,10 @@ export default function ApprovalsView({ tenantId }: { tenantId: string }) {
       const detail = await api.proposal(tenantId, proposal.id);
       if (!detail.unsignedTx) throw new Error("proposal has no unsigned transaction");
       const signedTx = await wallet.instance.signTx(detail.unsignedTx, true);
-      await api.signProposal(tenantId, proposal.id, signedTx);
+      const result = await api.signProposal(tenantId, proposal.id, signedTx);
+      if (result.submitError) {
+        setError(`Signed, but submit failed: ${result.submitError}`);
+      }
       await load();
     } catch (cause) {
       setError((cause as Error).message);

@@ -8,9 +8,9 @@ import {
   type UTxO,
 } from "@meshsdk/core";
 import {
+  fetchSettingsUtxo as fetchCoreSettingsUtxo,
   lovelaceOf,
   nextSpendDatum,
-  settingsAddressFor,
   spendParts,
   spenderScriptsFor,
   type Deployment,
@@ -18,23 +18,14 @@ import {
 
 type Provider = NonNullable<ConstructorParameters<typeof TxBuilder>[0]["provider"]>;
 
-/**
- * The live settings UTxO. Find it by address and settings token, like the CLI:
- * the deployment seed may be stale after an onboarding step updates settings.
- */
+/** The live settings UTxO, resolved by core from address and settings token. */
 export async function fetchSettingsUtxo(
   provider: Provider,
   deployment: Deployment,
 ): Promise<UTxO> {
-  const settings = deployment.scripts.settings;
-  if (!settings) throw new Error("Deployment has no settings script");
-  const unit = settings.policyId + settings.tokenName;
-  const utxos = await provider.fetchAddressUTxOs(settingsAddressFor(deployment));
-  const match = utxos.find((u) =>
-    u.output.amount.some((asset) => asset.unit === unit && asset.quantity !== "0"),
-  );
-  if (!match) throw new Error("settings UTxO not found");
-  return match;
+  const utxo = await fetchCoreSettingsUtxo(provider, deployment);
+  if (!utxo) throw new Error("settings UTxO not found");
+  return utxo;
 }
 
 function changeAssets(utxo: UTxO, adaOut: bigint): Asset[] {

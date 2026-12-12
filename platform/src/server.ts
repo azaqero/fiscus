@@ -312,7 +312,28 @@ app.post("/tenants/:id/proposals/:proposalId/signatures", async (c) => {
       signerKeyHash: guard.session.keyHash,
       signedTx: body.signedTx,
     });
-    return c.json(proposal);
+
+    // Auto-submit when the last signature lands, but only for a role that may
+    // execute. A failure keeps the proposal ready for a manual retry.
+    let submitted: { txHash: string } | null = null;
+    let submitError: string | null = null;
+    if (
+      proposal.status === "ready" &&
+      provisionProvider &&
+      requireCapability(guard.session.roles, "payment:execute")
+    ) {
+      try {
+        submitted = await submitProposal(db, provisionProvider, {
+          tenantId: id,
+          id: proposal.id,
+          actor: guard.session.keyHash,
+        });
+      } catch (error) {
+        submitError = error instanceof ProposalError ? error.message : "submit_failed";
+      }
+    }
+
+    return c.json({ ...proposal, submitted, submitError });
   } catch (error) {
     const failure = handle(error);
     return c.json({ error: failure.error }, failure.status);

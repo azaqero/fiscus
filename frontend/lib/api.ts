@@ -138,10 +138,13 @@ export const api = {
   proposal: (tenantId: string, id: string) =>
     request<Proposal>(`/tenants/${tenantId}/proposals/${id}`),
   signProposal: (tenantId: string, id: string, signedTx: string) =>
-    request<Proposal>(`/tenants/${tenantId}/proposals/${id}/signatures`, {
-      method: "POST",
-      body: JSON.stringify({ signedTx }),
-    }),
+    request<Proposal & { submitted?: { txHash: string } | null; submitError?: string | null }>(
+      `/tenants/${tenantId}/proposals/${id}/signatures`,
+      {
+        method: "POST",
+        body: JSON.stringify({ signedTx }),
+      },
+    ),
   submitProposal: (tenantId: string, id: string) =>
     request<{ txHash: string }>(`/tenants/${tenantId}/proposals/${id}/submit`, {
       method: "POST",

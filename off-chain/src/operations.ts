@@ -44,7 +44,7 @@ import {
 } from "@contracts-library/meshjs";
 import { receiptParts } from "./receipt.js";
 import { receiptParamsFor } from "./treasury.js";
-import { buildClaimParts, buildDepositParts } from "./api.js";
+import { buildClaimParts, buildDepositParts, fetchSettingsUtxo } from "./api.js";
 
 function unitOf(policyId: string, assetName: string): string {
   return policyId + assetName;
@@ -68,11 +68,9 @@ async function findUtxoWith(
 export async function settingsUtxo(ctx: OnboardContext): Promise<UTxO> {
   const settings = ctx.deployment.scripts.settings;
   if (!settings) throw new Error("Deployment has no settings");
-  return findUtxoWith(
-    ctx,
-    settingsAddressFor(ctx.deployment),
-    unitOf(settings.policyId, settings.tokenName),
-  );
+  const utxo = await fetchSettingsUtxo(ctx.provider, ctx.deployment);
+  if (!utxo) throw new Error("settings UTxO not found");
+  return utxo;
 }
 
 export async function walletUtxo(ctx: OnboardContext): Promise<UTxO> {
