@@ -61,6 +61,11 @@ adjacent honest transaction. Nothing is mocked: the devnet is a real node and
 the refusals are real script evaluations. The same code paths are exercised on
 preprod by `just verify preprod` (read-only) and the CLI (`just pay`, etc.).
 
+Preprod state at the time of writing (`just verify preprod`): 9 OK / 0 WARN /
+0 FAIL — deployment transactions confirmed, treasury NFT and both spenders
+present, receipt policy live, and one receipt already at the auditor
+(`contractor`, tx `26c6d1af…`).
+
 ## Limits (disclosed, not hidden)
 
 - **Library beta.** Treasury and vesting are **reused** from IOG's
