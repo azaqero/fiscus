@@ -14,6 +14,8 @@ UTxO the payer cannot skip, redirect or mislabel.
 
 Solo submission — Gustavo (`@azaqero` on GitHub).
 
+**Pitch:** [`Fiscus-pitch.pdf`](Fiscus-pitch.pdf) · **Security:** [`SECURITY.md`](SECURITY.md)
+
 ## Live on Preprod
 
 Deployed on the Cardano **preprod** testnet. Parameters: 2-of-3 signers, a
