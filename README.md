@@ -1,14 +1,33 @@
 # fiscus
 
-A Cardano **treasury, payroll and vesting** protocol: policy-controlled treasury
-outflows, salary/grant streams, and an on-chain disbursement-receipt audit
-trail. See [`spec/`](spec/) for the protocol specification and
-[`spec/roles.md`](spec/roles.md) for the role model.
+**A treasury that cannot spend without leaving a receipt.**
 
-**The one idea:** every outflow from the treasury mints exactly one
-`disbursement_receipt` token, with a category forced by the minting policy and
-an output paid to the auditor. The audit trail is not an app query — it is a
-UTxO the payer cannot skip, redirect or mislabel.
+Policy-controlled treasury outflows, vesting streams, and one on-chain
+`disbursement_receipt` per movement of money — payouts, stream funding, claims
+and recoveries included. Live on preprod, built on `contracts-library`; the only
+custom validator is the receipt policy. See [`spec/`](spec/) for the protocol
+specification and [`spec/roles.md`](spec/roles.md) for the role model.
+
+> “Handing an allocator or auditor a policy-controlled disbursement trail by
+> default.” — AlphaGrowth, the capability Cardano is missing.
+
+**The 60-second difference**
+
+- **One receipt per outflow, not per batch.** A payout, a stream funding, a
+  beneficiary claim and a vesting recovery each mint their own receipt. A
+  batch-level record hides individual claims; this trail does not.
+- **The category and the auditor are in the policy id.** Not an app convention a
+  payer can change; changing the auditor means deploying a new policy.
+- **One accounting model for treasury and vesting.** The period cap bounds
+  commitments (payouts and stream funding); a claim moves money already budgeted
+  and is never counted twice (ADR-0007).
+- **Small on-chain surface.** Treasury, vesting and settings are IOG
+  `contracts-library` components; the novel logic is one policy an auditor can
+  read in a sitting.
+
+**Proof:** live preprod payout [`7241c37b…`](https://preprod.cardanoscan.io/transaction/7241c37b2eefd1d191d592767d931595545dbc81846ee800cae6bdca7d7232d8)
+· one-signer and non-allowlisted payouts refused on preprod · 22 validator
+checks · 10 off-chain + 39 frontend tests · `just frontend` in one command.
 
 **Start here:** [run the app](#run-the-app-in-one-command) · [what you need](#before-you-run) · [preprod evidence](#live-on-preprod) · [how it differs](#how-this-differs-from-a-treasury-dashboard) · [security evidence](SECURITY.md)
 
@@ -169,7 +188,8 @@ PLATFORM_TEST_DB_URL=postgres://fiscus:fiscus@localhost:5432/fiscus just test-pl
 
 - **on-chain** — `aiken check` and `aiken build` with the pinned compiler
   (`v1.1.24`), then the blueprint is copied for the consumers.
-- **core** — install and `tsc` (the `dist` the other jobs import).
+- **core** — install and typecheck (`npm run typecheck`). The consumers rebuild it
+  with `npm run build` so the generated blueprint module exists.
 - **platform** — Postgres service, typecheck, the full test suite and `just e2e`
   (two-phase onboarding, role assignment, report exports).
 - **frontend** — typecheck, vitest and `next build`.
