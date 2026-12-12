@@ -36,6 +36,11 @@ Treasury parameters, signer key hashes, allowlist and the onboarding
 transaction hashes are in [`deployments/preprod.json`](deployments/preprod.json).
 Verify the deployment read-only against the chain with `just verify preprod`.
 
+The treasury has run on preprod: a 2-signer payout landed
+(tx `7241c37b2eef…`) and minted its receipt, while the same payout with one
+signer and the same payout to a non-allowlisted address were refused by the
+validators and never reached a block. Details in [`SECURITY.md`](SECURITY.md).
+
 ## Run the app in one command
 
 ```bash

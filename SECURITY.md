@@ -61,10 +61,21 @@ adjacent honest transaction. Nothing is mocked: the devnet is a real node and
 the refusals are real script evaluations. The same code paths are exercised on
 preprod by `just verify preprod` (read-only) and the CLI (`just pay`, etc.).
 
-Preprod state at the time of writing (`just verify preprod`): 9 OK / 0 WARN /
-0 FAIL — deployment transactions confirmed, treasury NFT and both spenders
-present, receipt policy live, and one receipt already at the auditor
-(`contractor`, tx `26c6d1af…`).
+### Preprod evidence
+
+The same attacks were run against the **live preprod deployment**, signed with
+two of the three member keys, with no code change and no mock:
+
+| Attempt | Result | Evidence |
+|---|---|---|
+| Pay with one signer | refused | `spend: script evaluation failed: Spend[1]` on the treasury script `1c0b4dbf…`; never in a block |
+| Pay a recipient outside the allowlist | refused | `withdrawal: script evaluation failed` on the allowlist spender `5d0751a3…`; never in a block |
+| Honest 2-signer payout, category `contractor` | landed | tx `7241c37b2eefd1d191d592767d931595545dbc81846ee800cae6bdca7d7232d8`, receipt minted to the auditor |
+
+`just verify preprod` after the run: **9 OK / 0 WARN / 0 FAIL**; period usage
+2.83 of 50 ADA; two receipts at the auditor (`26c6d1af…`, `7241c37b…`). The
+preprod treasury is public:
+`addr_test1wqwqkndlra6uxuzs5fuj9msck9wzem773mhqzlp4qjnll2syeaxl2`.
 
 ## Limits (disclosed, not hidden)
 
@@ -97,3 +108,13 @@ present, receipt policy live, and one receipt already at the auditor
 - `docs/adr/0007-accounting-model.md` — why the cap is on commitments.
 - `docs/adr/0014-approvals-queue.md` — asynchronous M-of-N with witness
   attribution by session key hash (the backend cannot forge an approval).
+
+## Claim → evidence
+
+| Claim | Check it |
+|---|---|
+| 2-of-3 floor, period cap and allowlist are refused on chain | the refusal rows above; `just demo` reproduces them |
+| One receipt per outflow, enforced category, fixed auditor | the auditor address holds one receipt per payout/funding/claim; `just verify preprod` lists them |
+| The label cannot be spoofed | `on-chain/validators/receipt.ak` (12 tests, `just test-on-chain`) |
+| Treasury and vesting are reused, not reimplemented | `docs/adr/0001`, README "contracts-library (beta)" |
+| The deployment is live on preprod | `deployments/preprod.json`, `just verify preprod` |
