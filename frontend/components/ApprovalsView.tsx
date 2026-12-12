@@ -6,6 +6,7 @@ import { api, type Proposal } from "@/lib/api";
 import { useSession } from "@/lib/auth/session";
 import { useWallet } from "@/lib/wallet";
 import { short } from "@/components/widgets";
+import { memberLabel, memberNames } from "@/lib/memberNames";
 
 function remaining(expiresAt: string, now: number): string {
   const ms = Date.parse(expiresAt) - now;
@@ -22,6 +23,7 @@ export default function ApprovalsView({ tenantId }: { tenantId: string }) {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now());
+  const [names, setNames] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     try {
@@ -46,6 +48,18 @@ export default function ApprovalsView({ tenantId }: { tenantId: string }) {
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [load]);
+
+  useEffect(() => {
+    const keyHashes = [...new Set(proposals.flatMap((row) => [...row.signers, ...row.signedBy]))];
+    if (keyHashes.length === 0) return;
+    let active = true;
+    memberNames(tenantId, keyHashes).then((result) => {
+      if (active) setNames(result);
+    });
+    return () => {
+      active = false;
+    };
+  }, [proposals, tenantId]);
 
   const sign = async (proposal: Proposal) => {
     if (!wallet) return;
@@ -144,7 +158,7 @@ export default function ApprovalsView({ tenantId }: { tenantId: string }) {
               <div className="member-tags proposal-signers">
                 {proposal.signedBy.map((keyHash) => (
                   <em className="tag you" key={keyHash} title={keyHash}>
-                    {short(keyHash, 6, 4)}
+                    {memberLabel(keyHash, names)}
                   </em>
                 ))}
                 {proposal.signedBy.length === 0 && (

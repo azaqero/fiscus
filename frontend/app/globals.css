@@ -936,6 +936,29 @@ input.grow {
   width: 90px;
 }
 
+/* --- signer picker -------------------------------------------------------- */
+.signer-chip {
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 5px 10px;
+  font: 600 11px/1 var(--mono);
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.signer-chip[aria-pressed="true"] {
+  background: #16223a;
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.signer-chip:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 /* --- approvals ------------------------------------------------------------- */
 .proposal-grid {
   display: grid;

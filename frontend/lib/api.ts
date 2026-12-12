@@ -56,6 +56,20 @@ export interface Report {
   asOf: { slot: number | null; syncedAt: string | null };
 }
 
+export interface DirectoryAddress {
+  id: string;
+  address: string;
+  label: string | null;
+  network: string | null;
+}
+
+export interface DirectoryPerson {
+  id: string;
+  displayName: string;
+  roleHint: string | null;
+  addresses: DirectoryAddress[];
+}
+
 export type ProposalKind = "payment" | "stream" | "policy";
 export type ProposalStatus = "pending" | "ready" | "submitted" | "cancelled" | "expired";
 
@@ -117,6 +131,8 @@ export const api = {
     request<{ allowed: ReportType[] | "all" | "own" }>(`/tenants/${tenantId}/reports`),
   report: (tenantId: string, type: ReportType) =>
     request<Report>(`/tenants/${tenantId}/reports/${type}`),
+  directory: (tenantId: string) =>
+    request<DirectoryPerson[]>(`/tenants/${tenantId}/directory`),
   proposals: (tenantId: string) =>
     request<Proposal[]>(`/tenants/${tenantId}/proposals`),
   createProposal: (

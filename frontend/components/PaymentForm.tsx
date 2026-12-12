@@ -1,14 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { api } from "@/lib/api";
 import type { Deployment } from "@/lib/deployment";
 import { fetchTreasuryUtxo, makeProvider } from "@/lib/chain";
 import { buildPaymentTx, fetchSettingsUtxo } from "@/lib/payment";
 import { useWallet } from "@/lib/wallet";
-import { short } from "@/components/widgets";
+import { memberLabel, memberNames } from "@/lib/memberNames";
 
 export default function PaymentForm({
   tenantId,
@@ -30,6 +30,17 @@ export default function PaymentForm({
   const [signers, setSigners] = useState<string[]>(
     deployment.parameters.members.slice(0, deployment.parameters.threshold),
   );
+  const [names, setNames] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    let active = true;
+    memberNames(tenantId, deployment.parameters.members).then((result) => {
+      if (active) setNames(result);
+    });
+    return () => {
+      active = false;
+    };
+  }, [tenantId, deployment.parameters.members]);
 
   const submit = async () => {
     if (!wallet) return;
@@ -132,16 +143,20 @@ export default function PaymentForm({
               <button
                 key={member}
                 type="button"
-                className={selected ? "chip on" : "chip"}
+                className="signer-chip"
+                aria-pressed={selected}
+                disabled={!selected && signers.length >= deployment.parameters.threshold}
                 onClick={() =>
-                  setSigners((current) =>
-                    current.includes(member)
-                      ? current.filter((entry) => entry !== member)
-                      : [...current, member],
-                  )
+                  setSigners((current) => {
+                    if (current.includes(member)) {
+                      return current.filter((entry) => entry !== member);
+                    }
+                    if (current.length >= deployment.parameters.threshold) return current;
+                    return [...current, member];
+                  })
                 }
               >
-                {short(member, 6, 4)}
+                {memberLabel(member, names)}
               </button>
             );
           })}

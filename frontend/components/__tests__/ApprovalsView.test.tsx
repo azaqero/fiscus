@@ -7,6 +7,7 @@ import ApprovalsView from "@/components/ApprovalsView";
 
 vi.mock("@/lib/api", () => ({
   api: {
+    directory: vi.fn().mockResolvedValue([]),
     proposals: vi.fn(),
     proposal: vi.fn(),
     signProposal: vi.fn(),
