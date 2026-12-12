@@ -72,6 +72,7 @@ export interface Proposal {
   expiresAt: string;
   signedBy: string[];
   signedByMe: boolean;
+  signers: string[];
   unsignedTx?: string;
 }
 
@@ -118,6 +119,22 @@ export const api = {
     request<Report>(`/tenants/${tenantId}/reports/${type}`),
   proposals: (tenantId: string) =>
     request<Proposal[]>(`/tenants/${tenantId}/proposals`),
+  createProposal: (
+    tenantId: string,
+    body: {
+      kind: ProposalKind;
+      description: string;
+      unsignedTx: string;
+      txHash: string;
+      required: number;
+      expiresAt: string;
+      signers?: string[];
+    },
+  ) =>
+    request<Proposal>(`/tenants/${tenantId}/proposals`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
   proposal: (tenantId: string, id: string) =>
     request<Proposal>(`/tenants/${tenantId}/proposals/${id}`),
   signProposal: (tenantId: string, id: string, signedTx: string) =>

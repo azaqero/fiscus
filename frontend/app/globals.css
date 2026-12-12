@@ -921,6 +921,21 @@ input.grow {
   margin: 0;
 }
 
+/* --- payment form --------------------------------------------------------- */
+.payment-form {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.payment-form .row {
+  margin: 0;
+}
+
+.payment-form input[aria-label="Amount in ADA"] {
+  width: 90px;
+}
+
 /* --- approvals ------------------------------------------------------------- */
 .proposal-grid {
   display: grid;

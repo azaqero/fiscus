@@ -40,6 +40,8 @@ export interface CreateProposalInput {
   txHash: string;
   required: number;
   expiresAt: string;
+  /** Required signer key hashes; the transaction's required_signers. */
+  signers?: string[];
 }
 
 export interface ProposalView {
@@ -57,6 +59,7 @@ export interface ProposalView {
   signedBy: string[];
   /** True when the caller already signed. */
   signedByMe: boolean;
+  signers: string[];
 }
 
 function validate(input: CreateProposalInput): void {
@@ -71,6 +74,18 @@ function validate(input: CreateProposalInput): void {
   if (!HASH.test(input.txHash)) throw new ProposalError("invalid_tx_hash");
   if (!Number.isInteger(input.required) || input.required < 1 || input.required > 32) {
     throw new ProposalError("invalid_required");
+  }
+  if (input.signers) {
+    const unique = new Set(input.signers.map((signer) => signer.toLowerCase()));
+    if (
+      unique.size !== input.signers.length ||
+      !input.signers.every((signer) => /^[0-9a-f]{56}$/i.test(signer))
+    ) {
+      throw new ProposalError("invalid_signers");
+    }
+    if (input.signers.length !== input.required) {
+      throw new ProposalError("signer_count_mismatch");
+    }
   }
   const expires = Date.parse(input.expiresAt);
   if (!Number.isFinite(expires) || expires <= Date.now()) {
@@ -110,6 +125,7 @@ export async function createProposal(
       unsignedTx: input.unsignedTx.toLowerCase(),
       txHash: input.txHash.toLowerCase(),
       required: input.required,
+      signersJson: JSON.stringify((input.signers ?? []).map((signer) => signer.toLowerCase())),
       status: "pending",
       createdBy: input.actor,
       createdAt: new Date().toISOString(),
@@ -144,6 +160,7 @@ export async function createProposal(
     expiresAt,
     signedBy: [],
     signedByMe: false,
+    signers: (input.signers ?? []).map((signer) => signer.toLowerCase()),
   };
 }
 
@@ -183,6 +200,7 @@ export async function listProposals(
       expiresAt: row.expiresAt,
       signedBy,
       signedByMe: me ? signedBy.includes(me) : false,
+      signers: JSON.parse(row.signersJson) as string[],
     });
   }
   return views;
@@ -210,6 +228,7 @@ export async function getProposal(
     expiresAt: row.expiresAt,
     signedBy,
     signedByMe: me ? signedBy.includes(me) : false,
+    signers: JSON.parse(row.signersJson) as string[],
     unsignedTx: row.unsignedTx,
   };
 }
@@ -275,6 +294,10 @@ export async function addSignature(
   if (txId !== row.txHash) throw new ProposalError("wrong_transaction");
 
   const signerKeyHash = input.signerKeyHash.toLowerCase();
+  const requiredSigners = JSON.parse(row.signersJson) as string[];
+  if (requiredSigners.length > 0 && !requiredSigners.includes(signerKeyHash)) {
+    throw new ProposalError("not_a_signer", 403);
+  }
   if (!hasSigner(input.signedTx, signerKeyHash)) {
     throw new ProposalError("signature_not_yours", 403);
   }

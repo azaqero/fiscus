@@ -37,6 +37,7 @@ import TxPanel, { txBusy, type TxState } from "@/components/TxPanel";
 import ChainNotice from "@/components/ChainNotice";
 import ReportsView from "@/components/ReportsView";
 import ApprovalsView from "@/components/ApprovalsView";
+import PaymentForm from "@/components/PaymentForm";
 
 type Status = { kind: "idle" | "busy" | "ok" | "error"; message?: string };
 
@@ -63,6 +64,9 @@ function capabilityLabel(screen: ScreenKey, permission: Permission | null): stri
     return "CLI only";
   }
   if (screen === "reports") return "export enabled";
+  if (screen === "payments") {
+    return permission === "edit" ? "prepare payments" : "read-only";
+  }
   return "read-only";
 }
 
@@ -383,7 +387,22 @@ export default function ScreenView({ screen }: { screen: ScreenKey }) {
     case "payments":
     case "receipts":
       body = (
-        <section className="ledger">
+        <>
+          {screen === "payments" && permission === "edit" && (
+            <section className="position">
+              <span className="eyebrow">Prepare a payment</span>
+              <p className="hint">
+                Builds the payout and opens a proposal. It needs{" "}
+                {deployment.parameters.threshold} signatures before it can be submitted.
+              </p>
+              <PaymentForm
+                tenantId={tenant.id}
+                deployment={deployment}
+                providerUrl={snapshot.providerUrl}
+              />
+            </section>
+          )}
+          <section className="ledger">
           <div className="ledger-head">
             <span className="eyebrow">Receipts · {snapshot.receipts.length}</span>
             <span className="muted small">minted by the disbursement policy</span>
@@ -393,7 +412,8 @@ export default function ScreenView({ screen }: { screen: ScreenKey }) {
             explorer={explorer}
             emptyCopy="No receipts at the auditor address for this workspace."
           />
-        </section>
+          </section>
+        </>
       );
       break;
 

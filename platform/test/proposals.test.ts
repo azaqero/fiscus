@@ -272,6 +272,37 @@ describe("signatures and submit", () => {
     ).rejects.toMatchObject({ status: 403, message: "signature_not_yours" });
   });
 
+  it("rejects a signer outside the proposal's required set", async () => {
+    const setTenant = (
+      await createTenant(ctx.db, {
+        name: "acme-set",
+        network: "preprod",
+        ownerKeyHash: owner,
+        actor: owner,
+      })
+    ).id;
+    const proposal = await createProposal(ctx.db, {
+      tenantId: setTenant,
+      actor: owner,
+      kind: "payment",
+      description: "wrong set",
+      unsignedTx: fixture.unsignedTx,
+      txHash: fixture.txHash,
+      required: 2,
+      expiresAt: future(),
+      signers: ["d".repeat(56), "e".repeat(56)],
+    });
+
+    await expect(
+      addSignature(ctx.db, {
+        tenantId: setTenant,
+        id: proposal.id,
+        signerKeyHash: fixture.keyHash,
+        signedTx: fixture.signedTx,
+      }),
+    ).rejects.toMatchObject({ status: 403, message: "not_a_signer" });
+  });
+
   it("rejects a signature for a different transaction body", async () => {
     const proposal = await createProposal(ctx.db, {
       tenantId,

@@ -138,6 +138,7 @@ export const proposals = pgTable(
     unsignedTx: text("unsigned_tx").notNull(),
     txHash: text("tx_hash").notNull(),
     required: integer("required").notNull(),
+    signersJson: text("signers_json").notNull().default("[]"),
     status: text("status").notNull().default("pending"),
     createdBy: text("created_by").notNull(),
     createdAt: ts("created_at").notNull(),

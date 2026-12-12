@@ -36,6 +36,7 @@ const proposal: Proposal = {
   expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
   signedBy: ["b".repeat(56)],
   signedByMe: false,
+  signers: ["k".repeat(56), "b".repeat(56)],
 };
 
 describe("ApprovalsView", () => {
