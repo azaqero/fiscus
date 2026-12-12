@@ -104,10 +104,11 @@ test-platform:
 # machine without a database service (the platform is an extra component, not
 # part of the cardano-init scaffold contract).
 test-platform-maybe:
-    @if [ -n "$${PLATFORM_TEST_DB_URL:-}" ]; then \
-        just test-platform; \
-    else \
-        echo '▶ platform · tests skipped (set PLATFORM_TEST_DB_URL to run them)'; \
+    #!/usr/bin/env bash
+    if [ -n "${PLATFORM_TEST_DB_URL:-}" ]; then
+      just test-platform
+    else
+      echo '▶ platform · tests skipped (set PLATFORM_TEST_DB_URL to run them)'
     fi
 
 # Named CI entry point: two-phase onboarding, roles and exports.
