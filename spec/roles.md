@@ -117,13 +117,22 @@ Notes:
 ## Role combination rules
 
 1. Roles are **additive**: assigning a role never removes another.
-2. **Separation of duties survives combination.** Holding Payroll + Treasurer is
-   allowed, but the payment still needs the Signer quorum. Holding Owner +
-   Treasurer does not allow self-approval unless the Owner is also a Signer.
+2. **Separation of duties is enforced at assignment.** A key cannot hold the
+   approver role (`signer`) together with a preparer or executor role
+   (`treasurer` or `payroll`): approving what it prepares or executes is refused
+   (`segregation_of_duties`). Other combinations stay additive and allowed — e.g.
+   Payroll + Treasurer (neither approves), Owner + Signer, Funder + Auditor. A
+   payment still needs the Signer quorum on chain.
 3. **Only the Owner (or the Operator while provisioning) assigns roles.** No
    self-assignment.
 4. When several roles apply to one screen, the UI shows the **union** of the
    accessible screens and the **highest** permission per screen (edit over read).
+5. **No single-approver treasury.** Provisioning requires `threshold >= 2`; a
+   1-of-N treasury is refused (`threshold_too_low`). This keeps the Signer
+   quorum meaningful when roles are combined.
+6. **Platform and tenant roles never mix.** The `operator` role is not assignable
+   from a tenant, and a key that acts as an operator cannot receive a tenant
+   role.
 
 ## Provisioning
 

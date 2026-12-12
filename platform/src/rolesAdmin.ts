@@ -30,6 +30,17 @@ const KEY_HASH = /^[0-9a-f]{56}$/i;
  */
 const PLATFORM_ROLES: readonly string[] = ["operator"];
 
+/**
+ * Segregation of duties: the approver must not also prepare or execute. A key
+ * cannot hold `signer` together with `treasurer` (approve + execute) or
+ * `payroll` (approve what it prepares). Additive roles are otherwise allowed.
+ */
+const SOD_CONFLICTS: Record<string, readonly string[]> = {
+  signer: ["treasurer", "payroll"],
+  treasurer: ["signer"],
+  payroll: ["signer"],
+};
+
 function validate(keyHash: string, role: string): { keyHash: string; role: string } {
   const normalized = keyHash.trim().toLowerCase();
   if (!KEY_HASH.test(normalized)) throw new RoleError("invalid_key_hash");
@@ -72,6 +83,24 @@ export async function assignRole(
     .limit(1);
   if (operator[0] || input.operatorAllowlist?.includes(keyHash)) {
     throw new RoleError("operator_cannot_hold_tenant_role", 409);
+  }
+
+  // Segregation of duties: refuse a role that conflicts with one the key
+  // already holds in this tenant (e.g. signer vs. treasurer/payroll).
+  const conflicts = SOD_CONFLICTS[role] ?? [];
+  if (conflicts.length > 0) {
+    const existing = await db
+      .select({ role: roleAssignments.role })
+      .from(roleAssignments)
+      .where(
+        and(
+          eq(roleAssignments.tenantId, input.tenantId),
+          eq(roleAssignments.subjectKeyHash, keyHash),
+        ),
+      );
+    if (existing.some((row) => conflicts.includes(row.role))) {
+      throw new RoleError("segregation_of_duties", 409);
+    }
   }
 
   const grantedAt = new Date().toISOString();

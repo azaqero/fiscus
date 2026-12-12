@@ -10,6 +10,13 @@ import { short } from "@/components/widgets";
 /** Tenant roles an owner can grant; the platform `operator` role is not one. */
 const TENANT_ROLES = ROLES.filter((option) => option !== "operator");
 
+/** Segregation of duties: an approver must not also prepare or execute. */
+const SOD_CONFLICTS: Record<string, string[]> = {
+  signer: ["treasurer", "payroll"],
+  treasurer: ["signer"],
+  payroll: ["signer"],
+};
+
 export default function RolesView({ tenantId }: { tenantId: string }) {
   const [assignments, setAssignments] = useState<RoleAssignment[]>([]);
   const [keyHash, setKeyHash] = useState("");
@@ -33,6 +40,17 @@ export default function RolesView({ tenantId }: { tenantId: string }) {
   const assign = async () => {
     const value = keyHash.trim();
     if (!value) return;
+    const existing = new Set(
+      assignments
+        .filter((assignment) => assignment.keyHash.toLowerCase() === value.toLowerCase())
+        .map((assignment) => assignment.role),
+    );
+    if ((SOD_CONFLICTS[role] ?? []).some((conflict) => existing.has(conflict))) {
+      setError(
+        "Segregation of duties: an approver (signer) cannot also be treasurer or payroll.",
+      );
+      return;
+    }
     setBusy(true);
     setError(null);
     try {

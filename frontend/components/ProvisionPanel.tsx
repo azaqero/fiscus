@@ -178,6 +178,10 @@ export default function ProvisionPanel({ tenant }: { tenant: Tenant }) {
           {busy ? "Working…" : complete ? "Re-check" : "Prepare step"}
         </button>
       </div>
+      <p className="hint">
+        The treasury needs at least two members and a threshold of two or more
+        (segregation of duties). List the member key hashes above.
+      </p>
 
       {prepared && (
         <div className="chips" aria-live="polite">

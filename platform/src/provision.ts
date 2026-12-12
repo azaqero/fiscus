@@ -108,6 +108,10 @@ function validateParameters(
   if (parameters.threshold < 1 || parameters.threshold > parameters.members.length) {
     throw new ProvisionError("invalid_threshold", 400);
   }
+  // Segregation of duties: never a single-approver treasury.
+  if (parameters.threshold < 2) {
+    throw new ProvisionError("threshold_too_low", 400);
+  }
   if (!parameters.auditorAddress) throw new ProvisionError("missing_auditor_address", 400);
   if (!/^addr(_test)?1/.test(parameters.auditorAddress)) {
     throw new ProvisionError("invalid_auditor_address", 400);

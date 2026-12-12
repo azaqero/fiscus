@@ -107,6 +107,33 @@ describe("assignRole", () => {
     ).rejects.toMatchObject({ status: 409, message: "operator_cannot_hold_tenant_role" });
   });
 
+  it("enforces segregation of duties: signer cannot also be treasurer", async () => {
+    const id = await newTenant();
+    const key = "e".repeat(56);
+    await assignRole(ctx.db, { tenantId: id, actor: owner, keyHash: key, role: "signer" });
+    await expect(
+      assignRole(ctx.db, { tenantId: id, actor: owner, keyHash: key, role: "treasurer" }),
+    ).rejects.toMatchObject({ status: 409, message: "segregation_of_duties" });
+  });
+
+  it("enforces segregation of duties in the other order (payroll then signer)", async () => {
+    const id = await newTenant();
+    const key = "e".repeat(56);
+    await assignRole(ctx.db, { tenantId: id, actor: owner, keyHash: key, role: "payroll" });
+    await expect(
+      assignRole(ctx.db, { tenantId: id, actor: owner, keyHash: key, role: "signer" }),
+    ).rejects.toMatchObject({ status: 409, message: "segregation_of_duties" });
+  });
+
+  it("allows a non-conflicting combination (payroll + treasurer)", async () => {
+    const id = await newTenant();
+    const key = "e".repeat(56);
+    await assignRole(ctx.db, { tenantId: id, actor: owner, keyHash: key, role: "payroll" });
+    await expect(
+      assignRole(ctx.db, { tenantId: id, actor: owner, keyHash: key, role: "treasurer" }),
+    ).resolves.toMatchObject({ role: "treasurer" });
+  });
+
   it("rejects an unknown tenant", async () => {
     await expect(
       assignRole(ctx.db, {

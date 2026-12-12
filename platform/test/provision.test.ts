@@ -71,6 +71,12 @@ describe("provision parameters", () => {
       buildTenantParameters(tenant, OWNER_ADDRESS, { members: [OWNER_KEY_HASH], threshold: 2 }),
     ).toThrow(ProvisionError);
   });
+
+  it("rejects a single-approver treasury (threshold below 2)", () => {
+    expect(() =>
+      buildTenantParameters(tenant, OWNER_ADDRESS, { members: [OWNER_KEY_HASH], threshold: 1 }),
+    ).toThrow(ProvisionError);
+  });
 });
 
 describe("two-phase provisioning", () => {
@@ -108,7 +114,10 @@ describe("two-phase provisioning", () => {
         version: 1,
         tenant: "proto2",
         network: "preprod",
-        parameters: buildTenantParameters(tenant, OWNER_ADDRESS),
+        parameters: buildTenantParameters(tenant, OWNER_ADDRESS, {
+          members: [OWNER_KEY_HASH, "member-2"],
+          threshold: 2,
+        }),
         scripts: {
           settings: { seed: settingsSeed, tokenName: "settings", policyId: "settings-policy" },
           wallet: {
@@ -149,7 +158,10 @@ describe("two-phase provisioning", () => {
       ownerKeyHash: OWNER_KEY_HASH,
       actor: "operator",
     });
-    await deploymentForProvision(ctx.db, tenant, OWNER_ADDRESS);
+    await deploymentForProvision(ctx.db, tenant, OWNER_ADDRESS, {
+      members: [OWNER_KEY_HASH, "member-2"],
+      threshold: 2,
+    });
     await expect(
       submitProvision(ctx.db, fakeProvider, {
         tenantId: tenant.id,
