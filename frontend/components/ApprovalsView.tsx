@@ -120,7 +120,7 @@ export default function ApprovalsView({ tenantId }: { tenantId: string }) {
     return <div className="empty">No proposals yet. Nothing is waiting for a signature.</div>;
   }
 
-  const canExecute = session ? hasCapability(session.roles, "payment:execute") : false;
+  const canExecute = hasCapability(session?.roles ?? [], "payment:execute");
 
   return (
     <section>

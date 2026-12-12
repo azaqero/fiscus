@@ -20,8 +20,10 @@ vi.mock("@/lib/wallet", () => ({
   useWallet: () => ({ wallet: null }),
 }));
 
+const state = vi.hoisted(() => ({ roles: ["treasurer"] as string[] }));
+
 vi.mock("@/lib/auth/session", () => ({
-  useSession: () => ({ session: { keyHash: "k".repeat(56) } }),
+  useSession: () => ({ session: { keyHash: "k".repeat(56), roles: state.roles } }),
 }));
 
 const proposal: Proposal = {
@@ -42,6 +44,7 @@ const proposal: Proposal = {
 
 describe("ApprovalsView", () => {
   beforeEach(() => {
+    state.roles = ["treasurer"];
     vi.mocked(api.proposals).mockResolvedValue([proposal]);
     vi.mocked(api.submitProposal).mockResolvedValue({ txHash: proposal.txHash });
   });
@@ -68,5 +71,13 @@ describe("ApprovalsView", () => {
     render(<ApprovalsView tenantId="t1" />);
 
     expect(await screen.findByText(/No proposals yet/)).toBeInTheDocument();
+  });
+
+  it("hides Submit from a role without payment:execute", async () => {
+    state.roles = ["signer"];
+    render(<ApprovalsView tenantId="t1" />);
+
+    await screen.findByText("Payroll for March");
+    expect(screen.queryByRole("button", { name: "Submit" })).toBeNull();
   });
 });

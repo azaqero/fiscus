@@ -352,7 +352,7 @@ export default function ScreenView({ screen }: { screen: ScreenKey }) {
             <dd>{deployment.parameters.applyDelayMs} ms</dd>
           </dl>
           <p className="hint">Policy changes are admin-only and run through the CLI.</p>
-          {session && hasCapability(session.roles, "role:assign") && (
+          {session && hasCapability(session.roles ?? [], "role:assign") && (
             <RolesView tenantId={tenant.id} />
           )}
         </section>
