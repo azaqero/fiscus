@@ -126,6 +126,22 @@ export async function suspendTenant(
   return setStatus(db, { ...input, status: "suspended", action: "tenant.suspend" });
 }
 
+/**
+ * Reactivate a suspended tenant. Only `suspended` may be unsuspended: `dunning`
+ * is billing-driven and clears on payment (or an explicit, audited waiver), so
+ * an operator must not silently release it here.
+ */
+export async function unsuspendTenant(
+  db: PlatformDb,
+  input: { id: string; actor: string },
+): Promise<TenantRow> {
+  const tenant = await getTenant(db, input.id);
+  if (!tenant) throw new TenantError("not_found", 404);
+  if (tenant.status === "archived") throw new TenantError("tenant_archived", 409);
+  if (tenant.status !== "suspended") throw new TenantError("tenant_not_suspended", 409);
+  return setStatus(db, { ...input, status: "active", action: "tenant.unsuspend" });
+}
+
 /** Archive is allowed only after the treasury is closed on-chain. */
 export async function archiveTenant(
   db: PlatformDb,

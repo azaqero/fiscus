@@ -27,6 +27,7 @@ export const SCREENS = [
   "my-payments",
   "receipts",
   "reports",
+  "billing",
 ] as const;
 export type ScreenKey = (typeof SCREENS)[number];
 
@@ -47,6 +48,7 @@ export const UI_VISIBILITY: Record<Role, RolePermissions> = {
     payments: "read",
     receipts: "read",
     reports: "read",
+    billing: "read",
   },
   signer: {
     settings: "read",
@@ -76,6 +78,7 @@ export const UI_VISIBILITY: Record<Role, RolePermissions> = {
     funding: "read",
     receipts: "read",
     reports: "read",
+    billing: "read",
   },
   funder: {
     directory: "read",
@@ -98,6 +101,7 @@ export const UI_VISIBILITY: Record<Role, RolePermissions> = {
     payments: "read",
     receipts: "read",
     reports: "read",
+    billing: "read",
   },
 };
 
@@ -165,6 +169,8 @@ export const CAPABILITIES = [
   "treasury:fund",
   "report:read",
   "self:read",
+  "billing:manage",
+  "billing:read",
 ] as const;
 export type Capability = (typeof CAPABILITIES)[number];
 
@@ -176,14 +182,16 @@ export const ROLE_CAPABILITIES: Record<Role, Capability[]> = {
     "tenant:suspend",
     "tenant:archive",
     "operator:manage",
+    "billing:manage",
+    "billing:read",
   ],
-  owner: ["tenant:settings", "tenant:close", "role:assign", "directory:full", "report:read"],
+  owner: ["tenant:settings", "tenant:close", "role:assign", "directory:full", "report:read", "billing:read"],
   signer: ["payment:approve", "report:read"],
   payroll: ["payroll:manage", "stream:manage", "directory:full", "report:read"],
-  treasurer: ["payment:prepare", "payment:execute", "report:read"],
+  treasurer: ["payment:prepare", "payment:execute", "report:read", "billing:read"],
   funder: ["treasury:fund", "report:read"],
   beneficiary: ["payment:claim", "self:read"],
-  auditor: ["report:read"],
+  auditor: ["report:read", "billing:read"],
 };
 
 /** All capabilities for a role set (union). */

@@ -77,6 +77,7 @@ These invariants are what justify the model:
 | Fund treasury | — | edit\*\* | — | — | read | edit | — | — |
 | Claim / receive | — | — | — | — | — | — | edit | — |
 | Full disbursement trail & receipts | support | read | read | read | read | read | own | read |
+| Billing, plan & invoices | edit | read | — | — | read | — | — | read |
 
 `edit\*` = only if the Owner is also a Signer. `edit\*\*` = Owner may top up its
 own treasury; the Funder role is the general deposit path.
@@ -102,6 +103,7 @@ controls.
 | **My payments** (self-service claim) | — | — | — | — | — | — | ✏ | — |
 | **Receipts / audit trail** | — | 👁 | 👁 | 👁 | 👁 | 👁 | ◐ | 👁 |
 | **Reports** (payroll, grants, budget, cashflow, audit; CSV + PDF) | — | 👁 | 👁 | 👁 | 👁 | 👁 | — | 👁 |
+| **Billing** (plan, usage, invoices) | ✏ | 👁 | — | — | 👁 | — | — | 👁 |
 
 `✏\*` = only if the Owner is also a Signer. `✏\*\*` = top-up of its own treasury.
 

@@ -114,6 +114,8 @@ export const chainEvents = pgTable(
     address: text("address"),
     category: text("category"),
     amount: text("amount").notNull(),
+    /** Real value that left the treasury for this event (billing base); null when not derivable. */
+    outflowAmount: text("outflow_amount"),
     assetUnit: text("asset_unit").notNull(),
     slot: integer("slot"),
     blockTime: ts("block_time"),
@@ -179,6 +181,111 @@ export const cacheState = pgTable(
   (t) => [primaryKey({ columns: [t.tenantId, t.key] })],
 );
 
+// ------------------------------- billing -------------------------------------
+// Plans, subscriptions, per-period usage snapshots and invoices. Money is stored
+// as integer USD cents to avoid floating point. See docs/adr/0015.
+
+export const plans = pgTable("plans", {
+  id: text("id").primaryKey(),
+  code: text("code").notNull().unique(),
+  name: text("name").notNull(),
+  monthlyUsdCents: integer("monthly_usd_cents").notNull().default(0),
+  bps: integer("bps").notNull().default(0),
+  volumeThresholdUsdCents: integer("volume_threshold_usd_cents").notNull().default(0),
+  custom: boolean("custom").notNull().default(false),
+  active: boolean("active").notNull().default(true),
+  createdAt: ts("created_at").notNull(),
+});
+
+export const subscriptions = pgTable(
+  "subscriptions",
+  {
+    id: text("id").primaryKey(),
+    tenantId: text("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    planId: text("plan_id")
+      .notNull()
+      .references(() => plans.id),
+    status: text("status").notNull().default("active"),
+    periodStart: ts("period_start").notNull(),
+    periodEnd: ts("period_end").notNull(),
+    cancelAtPeriodEnd: boolean("cancel_at_period_end").notNull().default(false),
+    pendingPlanId: text("pending_plan_id"),
+    createdAt: ts("created_at").notNull(),
+  },
+  (t) => [index("idx_subscriptions_tenant").on(t.tenantId)],
+);
+
+export const usagePeriods = pgTable(
+  "usage_periods",
+  {
+    id: text("id").primaryKey(),
+    tenantId: text("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    periodStart: ts("period_start").notNull(),
+    periodEnd: ts("period_end").notNull(),
+    volumeLovelace: text("volume_lovelace").notNull().default("0"),
+    volumeUsdCents: integer("volume_usd_cents").notNull().default(0),
+    commissionUsdCents: integer("commission_usd_cents").notNull().default(0),
+    monthlyUsdCents: integer("monthly_usd_cents").notNull().default(0),
+    totalUsdCents: integer("total_usd_cents").notNull().default(0),
+    twapUsdPerAda: text("twap_usd_per_ada"),
+    rateSource: text("rate_source"),
+    eventCount: integer("event_count").notNull().default(0),
+    otherAssetUnits: text("other_asset_units"),
+    undatedEvents: integer("undated_events").notNull().default(0),
+    snapshotAt: ts("snapshot_at").notNull(),
+  },
+  (t) => [uniqueIndex("usage_periods_tenant_period").on(t.tenantId, t.periodStart)],
+);
+
+export const invoices = pgTable(
+  "invoices",
+  {
+    id: text("id").primaryKey(),
+    tenantId: text("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    periodStart: ts("period_start").notNull(),
+    periodEnd: ts("period_end").notNull(),
+    subtotalUsdCents: integer("subtotal_usd_cents").notNull().default(0),
+    commissionUsdCents: integer("commission_usd_cents").notNull().default(0),
+    totalUsdCents: integer("total_usd_cents").notNull().default(0),
+    asset: text("asset").notNull().default("USDM"),
+    status: text("status").notNull().default("issued"),
+    dueAt: ts("due_at").notNull(),
+    issuedAt: ts("issued_at").notNull(),
+    paidAt: ts("paid_at"),
+    txHash: text("tx_hash"),
+    /** Per-invoice derived receive address; null when no billing mnemonic is set. */
+    paymentAddress: text("payment_address"),
+    paymentIndex: integer("payment_index"),
+    /** ADA equivalent expected at the period TWAP (lovelace). */
+    expectedLovelace: text("expected_lovelace"),
+  },
+  (t) => [uniqueIndex("invoices_tenant_period").on(t.tenantId, t.periodStart)],
+);
+
+export const invoicePayments = pgTable(
+  "invoice_payments",
+  {
+    id: text("id").primaryKey(),
+    invoiceId: text("invoice_id")
+      .notNull()
+      .references(() => invoices.id, { onDelete: "cascade" }),
+    txHash: text("tx_hash").notNull(),
+    outputIndex: integer("output_index").notNull(),
+    amount: text("amount").notNull(),
+    assetUnit: text("asset_unit").notNull(),
+    verifiedAt: ts("verified_at").notNull(),
+  },
+  (t) => [
+    uniqueIndex("invoice_payments_invoice_tx_out").on(t.invoiceId, t.txHash, t.outputIndex),
+  ],
+);
+
 export type OperatorRow = typeof operators.$inferSelect;
 export type TenantRow = typeof tenants.$inferSelect;
 export type RoleAssignmentRow = typeof roleAssignments.$inferSelect;
@@ -188,3 +295,8 @@ export type DirectoryAddressRow = typeof directoryAddresses.$inferSelect;
 export type ChainEventRow = typeof chainEvents.$inferSelect;
 export type ProposalRow = typeof proposals.$inferSelect;
 export type ProposalSignatureRow = typeof proposalSignatures.$inferSelect;
+export type PlanRow = typeof plans.$inferSelect;
+export type SubscriptionRow = typeof subscriptions.$inferSelect;
+export type UsagePeriodRow = typeof usagePeriods.$inferSelect;
+export type InvoiceRow = typeof invoices.$inferSelect;
+export type InvoicePaymentRow = typeof invoicePayments.$inferSelect;

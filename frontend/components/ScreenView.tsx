@@ -37,6 +37,7 @@ import MemberList from "@/components/MemberList";
 import TxPanel, { txBusy, type TxState } from "@/components/TxPanel";
 import ChainNotice from "@/components/ChainNotice";
 import ReportsView from "@/components/ReportsView";
+import BillingView from "@/components/BillingView";
 import ApprovalsView from "@/components/ApprovalsView";
 import PaymentForm from "@/components/PaymentForm";
 import DirectoryView from "@/components/DirectoryView";
@@ -185,6 +186,21 @@ export default function ScreenView({ screen }: { screen: ScreenKey }) {
 
   if (!session) return null;
 
+  // Dunning tenants can only reach the billing/payment portal.
+  if (session.billingOnly && screen !== "billing") {
+    return (
+      <div className="app">
+        <header className="page-head">
+          <h1 className="page-title">Payment required</h1>
+          <p className="page-sub">
+            Your account has an unpaid invoice, so the workspace is restricted. Use{" "}
+            <Link href="/app/billing">Billing</Link> to review and pay.
+          </p>
+        </header>
+      </div>
+    );
+  }
+
   // The operator console manages tenant records, not a tenant's treasury, so it
   // does not need a deployment record or a provider.
   if (screen === "platform-console") {
@@ -313,6 +329,10 @@ export default function ScreenView({ screen }: { screen: ScreenKey }) {
   switch (screen) {
     case "reports":
       body = <ReportsView tenantId={tenant.id} explorer={explorer} />;
+      break;
+
+    case "billing":
+      body = <BillingView tenantId={tenant.id} />;
       break;
 
     case "directory":

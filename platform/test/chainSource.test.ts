@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { Deployment, ReceiptView, VestingStream } from "@fiscus/core";
 
-import { eventsFromReceipts, eventsFromStreams } from "../src/chainSource.js";
+import {
+  eventsFromReceipts,
+  eventsFromStreams,
+  outflowLovelaceWith,
+} from "../src/chainSource.js";
 import { buildReport } from "../src/reports.js";
 
 const deployment = {
@@ -106,6 +110,36 @@ describe("chain source mapping", () => {
     });
   });
 
+  it("enriches stream events with slot, block time and outflow", () => {
+    const txInfo = new Map([
+      [
+        "fund-tx",
+        { slot: "123", blockTime: 1_700_000_000, inputs: [], outputs: [] },
+      ],
+    ]);
+    const [event] = eventsFromStreams([adaStream], deployment, new Set(["fund-tx"]), txInfo);
+    expect(event).toMatchObject({
+      kind: "stream",
+      amount: "5000000",
+      outflowAmount: "5000000",
+      slot: 123,
+      blockTime: new Date(1_700_000_000_000).toISOString(),
+    });
+  });
+
+  it("enriches receipt events with slot and block time", () => {
+    const txInfo = new Map([
+      ["fund-tx", { slot: 42, blockTime: 1_700_000_000_000, inputs: [], outputs: [] }],
+    ]);
+    const [event] = eventsFromReceipts([receipt], deployment, txInfo);
+    expect(event).toMatchObject({
+      kind: "receipt",
+      amount: "2000000",
+      slot: 42,
+      blockTime: new Date(1_700_000_000_000).toISOString(),
+    });
+  });
+
   it("drops streams not funded by this tenant's receipts", () => {
     const other = {
       ...adaStream,
@@ -154,5 +188,60 @@ describe("report kind selection", () => {
     const report = buildReport("payroll", events, { slot: null, syncedAt: null });
     expect(report.rows.map((r) => r.txHash)).toEqual(["s1"]);
     expect(report.totals.lovelace).toBe("900");
+  });
+
+  it("audit totals prefer the real outflow over the receipt dust", () => {
+    const receiptWithOutflow = {
+      txHash: "r2",
+      outputIndex: 0,
+      kind: "receipt",
+      address: "auditor",
+      category: "payroll",
+      amount: "2000000",
+      outflowAmount: "50000000",
+      assetUnit: "lovelace",
+      slot: null,
+      blockTime: null,
+    };
+    const report = buildReport("audit", [receiptWithOutflow], { slot: null, syncedAt: null });
+    expect(report.totals.lovelace).toBe("50000000");
+    expect(report.rows[0].outflowAmount).toBe("50000000");
+  });
+});
+
+describe("treasury outflow derivation", () => {
+  const treasury = "addr_treasury";
+  const receiptPolicy = "poly";
+
+  it("excludes treasury change and receipt outputs", () => {
+    const info = {
+      inputs: [{ output: { address: treasury } }],
+      outputs: [
+        { output: { address: treasury, amount: [{ unit: "lovelace", quantity: "3000000" }] } },
+        { output: { address: "addr_payee", amount: [{ unit: "lovelace", quantity: "5000000" }] } },
+        {
+          output: {
+            address: "addr_auditor",
+            amount: [
+              { unit: "lovelace", quantity: "2000000" },
+              { unit: "polyTOKEN", quantity: "1" },
+            ],
+          },
+        },
+      ],
+    };
+    expect(outflowLovelaceWith(treasury, receiptPolicy, info)).toBe("5000000");
+  });
+
+  it("returns 0 when the tx does not spend the treasury (claim/cancel)", () => {
+    const info = {
+      inputs: [{ output: { address: "addr_vesting" } }],
+      outputs: [{ output: { address: "addr_payee", amount: [{ unit: "lovelace", quantity: "9000000" }] } }],
+    };
+    expect(outflowLovelaceWith(treasury, receiptPolicy, info)).toBe("0");
+  });
+
+  it("returns null when the transaction is unknown", () => {
+    expect(outflowLovelaceWith(treasury, receiptPolicy, null)).toBeNull();
   });
 });

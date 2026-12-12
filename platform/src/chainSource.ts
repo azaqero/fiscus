@@ -23,11 +23,13 @@ import {
   fetchVestingStreams,
   lovelaceOf,
   vestingAddressFor,
-  type AddressUtxoProvider,
+  walletAddressFor,
   type ChainProvider,
   type Deployment,
   type ProviderConfig,
   type ReceiptView,
+  type TxInfoLike,
+  type TxInfoProvider,
   type VestingStream,
 } from "@fiscus/core";
 import { eq } from "drizzle-orm";
@@ -145,22 +147,98 @@ export async function deploymentForTenant(
 
 // ----------------------------- event mapping ---------------------------------
 
+/** POSIX ms from a provider `blockTime` that may be seconds or milliseconds. */
+function blockTimeIso(blockTime: number | null | undefined): string | null {
+  if (typeof blockTime !== "number" || !Number.isFinite(blockTime) || blockTime <= 0) {
+    return null;
+  }
+  const ms = blockTime > 1e12 ? blockTime : blockTime * 1000;
+  const date = new Date(ms);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
+function slotOf(info: TxInfoLike | null | undefined): number | null {
+  if (!info || info.slot === undefined || info.slot === null) return null;
+  const slot = Number(info.slot);
+  return Number.isFinite(slot) ? slot : null;
+}
+
+function treasuryAddress(deployment: Deployment): string | null {
+  if (!deployment.scripts.wallet) return null;
+  try {
+    return walletAddressFor(deployment);
+  } catch {
+    // Missing blueprint/params in a degraded environment: treat as unknown.
+    return null;
+  }
+}
+
+function outputHasReceipt(
+  output: { amount: Array<{ unit: string; quantity: string }> },
+  policyId: string | undefined,
+): boolean {
+  if (!policyId) return false;
+  return output.amount.some((a) => a.unit.startsWith(policyId) && a.quantity !== "0");
+}
+
+/**
+ * Real treasury outflow (lovelace) of a spend transaction. Returns `"0"` when
+ * the tx spends no treasury UTxO (a claim/cancel — never counts, ADR-0007) and
+ * `null` when it cannot be derived. Treasury change and receipt outputs are
+ * excluded, so the result is the value that actually left the treasury.
+ */
+export function outflowLovelaceWith(
+  treasury: string | null,
+  receiptPolicy: string | undefined,
+  info: TxInfoLike | null | undefined,
+): string | null {
+  if (!info || !treasury) return null;
+  const hasTreasuryInput = (info.inputs ?? []).some(
+    (input) => input.output.address === treasury,
+  );
+  if (!hasTreasuryInput) return "0";
+  let total = 0n;
+  for (const out of info.outputs ?? []) {
+    if (out.output.address === treasury) continue;
+    if (outputHasReceipt(out.output, receiptPolicy)) continue;
+    const lovelace = out.output.amount.find((a) => a.unit === "lovelace");
+    if (lovelace) total += BigInt(lovelace.quantity);
+  }
+  return total.toString();
+}
+
+export function outflowLovelace(
+  info: TxInfoLike | null | undefined,
+  deployment: Deployment,
+): string | null {
+  return outflowLovelaceWith(
+    treasuryAddress(deployment),
+    deployment.scripts.receipt?.policyId,
+    info,
+  );
+}
+
 /** One `receipt` event per auditor receipt (the outflow's audit trail). */
 export function eventsFromReceipts(
   receipts: ReceiptView[],
   deployment: Deployment,
+  txInfo?: Map<string, TxInfoLike | null>,
 ): ChainEvent[] {
-  return receipts.map((receipt) => ({
-    txHash: receipt.txHash,
-    outputIndex: receipt.outputIndex,
-    kind: "receipt",
-    address: deployment.parameters.auditorAddress ?? null,
-    category: receipt.category,
-    amount: receipt.lovelace.toString(),
-    assetUnit: "lovelace",
-    slot: null,
-    blockTime: null,
-  }));
+  return receipts.map((receipt) => {
+    const info = txInfo?.get(receipt.txHash) ?? null;
+    return {
+      txHash: receipt.txHash,
+      outputIndex: receipt.outputIndex,
+      kind: "receipt",
+      address: deployment.parameters.auditorAddress ?? null,
+      category: receipt.category,
+      amount: receipt.lovelace.toString(),
+      outflowAmount: outflowLovelace(info, deployment),
+      assetUnit: "lovelace",
+      slot: slotOf(info),
+      blockTime: blockTimeIso(info?.blockTime),
+    };
+  });
 }
 
 /**
@@ -172,6 +250,7 @@ export function eventsFromStreams(
   streams: VestingStream[],
   deployment: Deployment,
   fundingTxs: Set<string>,
+  txInfo?: Map<string, TxInfoLike | null>,
 ): ChainEvent[] {
   const address = vestingAddressFor(deployment.network === "mainnet" ? 1 : 0);
   const events: ChainEvent[] = [];
@@ -183,16 +262,20 @@ export function eventsFromStreams(
     const native = stream.utxo.output.amount.find(
       (asset) => asset.unit !== "lovelace" && asset.quantity !== "0",
     );
+    const amount = native ? native.quantity : lovelaceOf(stream.utxo).toString();
+    const info = txInfo?.get(txHash) ?? null;
     events.push({
       txHash,
       outputIndex,
       kind: "stream",
       address,
       category: claimCategory(deployment, stream.datum),
-      amount: native ? native.quantity : lovelaceOf(stream.utxo).toString(),
+      amount,
+      // The funded stream amount is the value that left the treasury.
+      outflowAmount: amount,
       assetUnit: native ? native.unit : "lovelace",
-      slot: null,
-      blockTime: null,
+      slot: slotOf(info),
+      blockTime: blockTimeIso(info?.blockTime),
     });
   }
   return events;
@@ -200,21 +283,45 @@ export function eventsFromStreams(
 
 /** Read receipts and streams for a deployment and map them to cache events. */
 export async function fetchChainEvents(
-  provider: AddressUtxoProvider,
+  provider: TxInfoProvider,
   deployment: Deployment,
 ): Promise<ChainEvent[]> {
-  const receipts = await fetchAuditorReceipts(provider, deployment);
-  const streams = await fetchVestingStreams(provider, deployment);
+  const [receipts, streams] = await Promise.all([
+    fetchAuditorReceipts(provider, deployment),
+    fetchVestingStreams(provider, deployment),
+  ]);
+  const fundingTxs = new Set(receipts.map((r) => r.txHash));
+  // Only this tenant's streams matter; the vesting address is global.
+  const ownedStreams = streams.filter((s) => fundingTxs.has(s.utxo.input.txHash));
+
+  const txInfo = new Map<string, TxInfoLike | null>();
+  if (provider.fetchTxInfo) {
+    const hashes = new Set<string>([
+      ...receipts.map((r) => r.txHash),
+      ...ownedStreams.map((s) => s.utxo.input.txHash),
+    ]);
+    await Promise.all(
+      [...hashes].map(async (hash) => {
+        try {
+          txInfo.set(hash, await provider.fetchTxInfo!(hash));
+        } catch {
+          // A missing tx must not take the whole refresh down; leave it null.
+          txInfo.set(hash, null);
+        }
+      }),
+    );
+  }
+
   return [
-    ...eventsFromReceipts(receipts, deployment),
-    ...eventsFromStreams(streams, deployment, new Set(receipts.map((r) => r.txHash))),
+    ...eventsFromReceipts(receipts, deployment, txInfo),
+    ...eventsFromStreams(streams, deployment, fundingTxs, txInfo),
   ];
 }
 
 export interface CreateChainSourceOptions {
   db: PlatformDb;
   /** Injected provider (tests). Omit to resolve one from the environment. */
-  provider?: AddressUtxoProvider | null;
+  provider?: TxInfoProvider | null;
   env?: NodeJS.ProcessEnv;
 }
 
@@ -225,7 +332,7 @@ export interface CreateChainSourceOptions {
 export function createChainSource(
   options: CreateChainSourceOptions,
 ): ChainSource | null {
-  let provider: AddressUtxoProvider | null;
+  let provider: TxInfoProvider | null;
   let env: NodeJS.ProcessEnv;
   if (options.provider !== undefined) {
     provider = options.provider;

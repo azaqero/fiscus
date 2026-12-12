@@ -10,7 +10,24 @@ import { createNonceStore } from "./auth/nonce.js";
 import { AuthError, AuthService } from "./auth/service.js";
 import { createSessionStore } from "./auth/session.js";
 import { type ChainSource, refreshFromSource } from "./cache.js";
-import { ChainSourceError, createChainSource, loadChainEnv, providerFromEnv } from "./chainSource.js";
+import {
+  assignSubscription,
+  BillingError,
+  billingSummary,
+  closePeriod,
+  createPlan,
+  listPlans,
+  recordPayment,
+  runDunning,
+  verifyInvoice,
+} from "./billingRepo.js";
+import {
+  ChainSourceError,
+  createChainSource,
+  deploymentForTenant,
+  loadChainEnv,
+  providerFromEnv,
+} from "./chainSource.js";
 import { loadConfig } from "./config.js";
 import { applyMigrations, createDb, createPool } from "./db/client.js";
 import {
@@ -22,7 +39,9 @@ import {
   serializePerson,
   updatePerson,
 } from "./directory.js";
+import { calendarMonthPeriod } from "./billing.js";
 import { toCsv } from "./export.js";
+import { resolveTwap } from "./twap.js";
 import { toPdf } from "./pdf.js";
 import { prepareProvision, ProvisionError, submitProvision, type ProvisionParameters } from "./provision.js";
 import { requireCapability } from "./rbac.js";
@@ -54,6 +73,7 @@ import {
   listTenants,
   suspendTenant,
   TenantError,
+  unsuspendTenant,
   updateTenantName,
 } from "./tenants.js";
 
@@ -84,6 +104,23 @@ app.use(
     credentials: true,
   }),
 );
+
+// A dunning tenant may log in only to view/pay invoices (payment portal).
+app.use("*", async (c, next) => {
+  const token = getCookie(c, SESSION_COOKIE);
+  const session = token ? auth.session(token) : null;
+  if (session?.billingOnly) {
+    const method = c.req.method;
+    const path = c.req.path;
+    const allowed =
+      (method === "GET" && (path === "/me" || path === "/health")) ||
+      (method === "POST" && path === "/auth/logout") ||
+      path === "/auth/nonce" ||
+      (method === "GET" && /^\/tenants\/[^/]+\/billing$/.test(path));
+    if (!allowed) return c.json({ error: "billing_only" }, 403);
+  }
+  await next();
+});
 
 function sessionOf(c: Parameters<typeof getCookie>[0]) {
   const token = getCookie(c, SESSION_COOKIE);
@@ -121,7 +158,8 @@ function handle(error: unknown) {
     error instanceof TenantError ||
     error instanceof DirectoryError ||
     error instanceof RoleError ||
-    error instanceof ProposalError
+    error instanceof ProposalError ||
+    error instanceof BillingError
   ) {
     return { error: error.message, status: error.status };
   }
@@ -147,6 +185,20 @@ app.post("/auth/login", async (c) => {
   }>();
   try {
     const session = await auth.login(body);
+    // Suspended/archived tenants cannot log in. A dunning tenant may log in but
+    // only reaches the billing/payment portal (billingOnly).
+    let billingOnly = false;
+    if (session.kind === "user" && session.activeTenant) {
+      const tenant = await getTenant(db, session.activeTenant);
+      if (!tenant || tenant.status === "suspended" || tenant.status === "archived") {
+        auth.logout(session.token);
+        return c.json({ error: `tenant_${tenant?.status ?? "not_found"}` }, 403);
+      }
+      if (tenant.status === "dunning") {
+        billingOnly = true;
+        auth.setBillingOnly(session.token, true);
+      }
+    }
     setCookie(c, SESSION_COOKIE, session.token, {
       httpOnly: true,
       sameSite: "Lax",
@@ -156,6 +208,7 @@ app.post("/auth/login", async (c) => {
       kind: session.kind,
       roles: session.roles,
       activeTenant: session.activeTenant,
+      billingOnly,
     });
   } catch (error) {
     if (error instanceof AuthError) return c.json({ error: error.message }, error.status);
@@ -180,6 +233,7 @@ app.get("/me", async (c) => {
     kind: session.kind,
     roles: session.roles,
     activeTenant: session.activeTenant,
+    billingOnly: session.billingOnly ?? false,
     tenants,
   });
 });
@@ -192,9 +246,15 @@ app.post("/session/tenant", async (c) => {
   const memberships = await tenantMembershipsForKey(db, session.keyHash);
   const membership = memberships.find((m) => m.id === body.id);
   if (!membership) return c.json({ error: "forbidden" }, 403);
+  const tenant = await getTenant(db, membership.id);
+  if (!tenant || tenant.status === "suspended" || tenant.status === "archived") {
+    return c.json({ error: `tenant_${tenant?.status ?? "not_found"}` }, 403);
+  }
   const updated = auth.setTenant(token, membership.id, membership.roles as never);
   if (!updated) return c.json({ error: "unauthenticated" }, 401);
-  return c.json({ activeTenant: updated.activeTenant, roles: updated.roles });
+  const billingOnly = tenant.status === "dunning";
+  auth.setBillingOnly(token, billingOnly);
+  return c.json({ activeTenant: updated.activeTenant, roles: updated.roles, billingOnly });
 });
 
 // --- Tenant lifecycle (operator) ---
@@ -216,7 +276,14 @@ app.get("/tenants", async (c) => {
   const session = sessionOf(c);
   if (!session) return c.json({ error: "unauthorized" }, 401);
   if (session.kind !== "operator") return c.json({ error: "forbidden" }, 403);
-  return c.json(await listTenants(db));
+  const rows = await listTenants(db);
+  const tenants = await Promise.all(
+    rows.map(async (tenant) => {
+      const deployment = await deploymentForTenant(db, tenant.id);
+      return { ...tenant, provisioned: deployment ? deployment.completed.includes("done") : false };
+    }),
+  );
+  return c.json(tenants);
 });
 
 app.get("/tenants/:id", async (c) => {
@@ -241,6 +308,17 @@ app.patch("/tenants/:id", async (c) => {
       actor: guard.session.keyHash,
     });
     return c.json(tenant);
+  } catch (error) {
+    const h = handle(error);
+    return c.json({ error: h.error }, h.status);
+  }
+});
+
+app.post("/tenants/:id/unsuspend", async (c) => {
+  const guard = requireOperator(c, "tenant:suspend");
+  if (guard.error) return c.json({ error: "unauthorized" }, guard.status);
+  try {
+    return c.json(await unsuspendTenant(db, { id: c.req.param("id"), actor: guard.session.keyHash }));
   } catch (error) {
     const h = handle(error);
     return c.json({ error: h.error }, h.status);
@@ -637,6 +715,178 @@ let chainSource: ChainSource | null = null;
 export function setChainSource(source: ChainSource): void {
   chainSource = source;
 }
+
+// --- Billing: plans, subscriptions, usage snapshots and invoices ---
+
+function canReadBilling(session: NonNullable<ReturnType<typeof sessionOf>>): boolean {
+  return session.kind === "operator" || requireCapability(session.roles, "billing:read");
+}
+
+app.get("/plans", async (c) => {
+  const guard = requireOperator(c, "billing:manage");
+  if (guard.error) return c.json({ error: "unauthorized" }, guard.status);
+  return c.json(await listPlans(db));
+});
+
+app.post("/plans", async (c) => {
+  const guard = requireOperator(c, "billing:manage");
+  if (guard.error) return c.json({ error: "unauthorized" }, guard.status);
+  const body = await c.req.json<{
+    code?: string;
+    name?: string;
+    monthlyUsdCents?: number;
+    bps?: number;
+    volumeThresholdUsdCents?: number;
+    custom?: boolean;
+  }>();
+  if (!body.code || !body.name) return c.json({ error: "missing_code_or_name" }, 400);
+  try {
+    const plan = await createPlan(db, {
+      code: body.code,
+      name: body.name,
+      monthlyUsdCents: body.monthlyUsdCents,
+      bps: body.bps,
+      volumeThresholdUsdCents: body.volumeThresholdUsdCents,
+      custom: body.custom,
+      actor: guard.session.keyHash,
+    });
+    return c.json(plan, 201);
+  } catch (error) {
+    const failure = handle(error);
+    return c.json({ error: failure.error }, failure.status);
+  }
+});
+
+app.post("/tenants/:id/subscription", async (c) => {
+  const guard = requireOperator(c, "billing:manage");
+  if (guard.error) return c.json({ error: "unauthorized" }, guard.status);
+  const id = c.req.param("id");
+  const body = await c.req.json<{
+    planCode?: string;
+    planId?: string;
+    periodStart?: string;
+    periodEnd?: string;
+  }>();
+  if (!body.planCode && !body.planId) return c.json({ error: "missing_plan" }, 400);
+  try {
+    const subscription = await assignSubscription(db, {
+      tenantId: id,
+      planCode: body.planCode,
+      planId: body.planId,
+      periodStart: body.periodStart,
+      periodEnd: body.periodEnd,
+      actor: guard.session.keyHash,
+    });
+    return c.json(subscription, 201);
+  } catch (error) {
+    const failure = handle(error);
+    return c.json({ error: failure.error }, failure.status);
+  }
+});
+
+app.get("/tenants/:id/billing", async (c) => {
+  const session = sessionOf(c);
+  if (!session) return c.json({ error: "unauthorized" }, 401);
+  const id = c.req.param("id");
+  const allowed =
+    session.kind === "operator" ||
+    (session.activeTenant === id && canReadBilling(session));
+  if (!allowed) return c.json({ error: "forbidden" }, 403);
+  return c.json(await billingSummary(db, id));
+});
+
+app.post("/tenants/:id/billing/close", async (c) => {
+  const guard = requireOperator(c, "billing:manage");
+  if (guard.error) return c.json({ error: "unauthorized" }, guard.status);
+  const id = c.req.param("id");
+  const body = await c.req.json<{
+    periodStart?: string;
+    periodEnd?: string;
+    twapUsdPerAda?: number;
+    rateSource?: string;
+  }>();
+  const period =
+    body.periodStart && body.periodEnd
+      ? { start: body.periodStart, end: body.periodEnd }
+      : calendarMonthPeriod();
+
+  let twapUsdPerAda = body.twapUsdPerAda;
+  let rateSource = body.rateSource?.trim();
+  if (typeof twapUsdPerAda !== "number" || !(twapUsdPerAda > 0)) {
+    try {
+      const resolved = await resolveTwap(period);
+      twapUsdPerAda = resolved.usdPerAda;
+      rateSource = resolved.source;
+    } catch (error) {
+      return c.json(
+        { error: error instanceof Error ? error.message : "twap_unavailable" },
+        502,
+      );
+    }
+  }
+  if (!rateSource) rateSource = "manual";
+
+  try {
+    const result = await closePeriod(db, {
+      tenantId: id,
+      period,
+      twapUsdPerAda,
+      rateSource,
+      actor: guard.session.keyHash,
+      billingMnemonic: config.billingMnemonic,
+    });
+    return c.json(result, result.created ? 201 : 200);
+  } catch (error) {
+    const failure = handle(error);
+    return c.json({ error: failure.error }, failure.status);
+  }
+});
+
+app.post("/tenants/:id/invoices/:invoiceId/verify", async (c) => {
+  const guard = requireOperator(c, "billing:manage");
+  if (guard.error) return c.json({ error: "unauthorized" }, guard.status);
+  if (!provisionProvider) return c.json({ error: "chain_provider_not_configured" }, 501);
+  try {
+    const result = await verifyInvoice(db, provisionProvider, c.req.param("invoiceId"));
+    return c.json(result);
+  } catch (error) {
+    const failure = handle(error);
+    return c.json({ error: failure.error }, failure.status);
+  }
+});
+
+app.post("/billing/run-dunning", async (c) => {
+  const guard = requireOperator(c, "billing:manage");
+  if (guard.error) return c.json({ error: "unauthorized" }, guard.status);
+  return c.json(await runDunning(db));
+});
+
+app.post("/tenants/:id/invoices/:invoiceId/payments", async (c) => {
+  const guard = requireOperator(c, "billing:manage");
+  if (guard.error) return c.json({ error: "unauthorized" }, guard.status);
+  const body = await c.req.json<{
+    txHash?: string;
+    outputIndex?: number;
+    amount?: string;
+    assetUnit?: string;
+  }>();
+  if (!body.txHash || body.outputIndex === undefined || !body.amount || !body.assetUnit) {
+    return c.json({ error: "missing_payment" }, 400);
+  }
+  try {
+    const invoice = await recordPayment(db, {
+      invoiceId: c.req.param("invoiceId"),
+      txHash: body.txHash,
+      outputIndex: body.outputIndex,
+      amount: body.amount,
+      assetUnit: body.assetUnit,
+    });
+    return c.json(invoice);
+  } catch (error) {
+    const failure = handle(error);
+    return c.json({ error: failure.error }, failure.status);
+  }
+});
 
 const configuredChainSource = createChainSource({ db });
 if (configuredChainSource) setChainSource(configuredChainSource);

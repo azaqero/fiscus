@@ -27,6 +27,7 @@ export interface Me {
   kind: "operator" | "user";
   roles: string[];
   activeTenant: string | null;
+  billingOnly?: boolean;
   tenants: TenantMembership[];
 }
 
@@ -85,6 +86,8 @@ export interface Tenant {
   status: string;
   deploymentPath: string | null;
   createdAt: string;
+  /** Present on the tenant list (derived from the deployment record). */
+  provisioned?: boolean;
 }
 
 export type OnboardingStep = "settings" | "wallet" | "spenders" | "receipt" | "done";
@@ -152,13 +155,81 @@ export async function downloadReport(
   URL.revokeObjectURL(url);
 }
 
+export interface Plan {
+  id: string;
+  code: string;
+  name: string;
+  monthlyUsdCents: number;
+  bps: number;
+  volumeThresholdUsdCents: number;
+  custom: boolean;
+  active: boolean;
+  createdAt: string;
+}
+
+export interface Subscription {
+  id: string;
+  tenantId: string;
+  planId: string;
+  status: string;
+  periodStart: string;
+  periodEnd: string;
+  cancelAtPeriodEnd: boolean;
+  pendingPlanId: string | null;
+  createdAt: string;
+}
+
+export interface UsagePeriod {
+  id: string;
+  tenantId: string;
+  periodStart: string;
+  periodEnd: string;
+  volumeLovelace: string;
+  volumeUsdCents: number;
+  commissionUsdCents: number;
+  monthlyUsdCents: number;
+  totalUsdCents: number;
+  twapUsdPerAda: string | null;
+  rateSource: string | null;
+  eventCount: number;
+  otherAssetUnits: string | null;
+  undatedEvents: number;
+  snapshotAt: string;
+}
+
+export interface Invoice {
+  id: string;
+  tenantId: string;
+  periodStart: string;
+  periodEnd: string;
+  subtotalUsdCents: number;
+  commissionUsdCents: number;
+  totalUsdCents: number;
+  asset: string;
+  status: string;
+  dueAt: string;
+  issuedAt: string;
+  paidAt: string | null;
+  txHash: string | null;
+  paymentAddress: string | null;
+  paymentIndex: number | null;
+  expectedLovelace: string | null;
+}
+
+export interface BillingSummary {
+  subscription: Subscription | null;
+  plan: Plan | null;
+  usage: UsagePeriod[];
+  invoices: Invoice[];
+}
+
 export const api = {
   nonce: () => request<{ nonce: string; expiresAt: number }>("/auth/nonce", { method: "POST" }),
   login: (body: { nonce: string; signature: DataSignature; address: string }) =>
-    request<{ kind: string; roles: string[]; activeTenant: string | null }>("/auth/login", {
-      method: "POST",
-      body: JSON.stringify(body),
-    }),
+    request<{ kind: string; roles: string[]; activeTenant: string | null; billingOnly?: boolean }>(
+      "/auth/login",
+      { method: "POST", body: JSON.stringify(body) },
+    ),
   logout: () => request<{ ok: boolean }>("/auth/logout", { method: "POST" }),
   me: () => request<Me>("/me"),
   tenants: () => request<Tenant[]>("/tenants"),
@@ -168,6 +239,8 @@ export const api = {
     request<Tenant>(`/tenants/${id}`, { method: "PATCH", body: JSON.stringify({ name }) }),
   suspendTenant: (id: string) =>
     request<Tenant>(`/tenants/${id}/suspend`, { method: "POST" }),
+  unsuspendTenant: (id: string) =>
+    request<Tenant>(`/tenants/${id}/unsuspend`, { method: "POST" }),
   archiveTenant: (id: string) =>
     request<Tenant>(`/tenants/${id}/archive`, { method: "POST" }),
   provision: (
@@ -184,10 +257,10 @@ export const api = {
       body: JSON.stringify(body),
     }),
   switchTenant: (id: string) =>
-    request<{ activeTenant: string | null; roles: string[] }>("/session/tenant", {
-      method: "POST",
-      body: JSON.stringify({ id }),
-    }),
+    request<{ activeTenant: string | null; roles: string[]; billingOnly?: boolean }>(
+      "/session/tenant",
+      { method: "POST", body: JSON.stringify({ id }) },
+    ),
   reports: (tenantId: string) =>
     request<{ allowed: ReportType[] | "all" | "own" }>(`/tenants/${tenantId}/reports`),
   report: (tenantId: string, type: ReportType) =>
@@ -196,6 +269,39 @@ export const api = {
     request<{ updated: number }>(`/tenants/${tenantId}/reports/${type}/refresh`, {
       method: "POST",
     }),
+  plans: () => request<Plan[]>("/plans"),
+  createPlan: (body: {
+    code: string;
+    name: string;
+    monthlyUsdCents?: number;
+    bps?: number;
+    volumeThresholdUsdCents?: number;
+    custom?: boolean;
+  }) => request<Plan>("/plans", { method: "POST", body: JSON.stringify(body) }),
+  assignSubscription: (
+    tenantId: string,
+    body: { planCode?: string; planId?: string; periodStart?: string; periodEnd?: string },
+  ) =>
+    request<Subscription>(`/tenants/${tenantId}/subscription`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  billing: (tenantId: string) => request<BillingSummary>(`/tenants/${tenantId}/billing`),
+  runDunning: () =>
+    request<{ invoices: number; tenants: number }>("/billing/run-dunning", { method: "POST" }),
+  verifyInvoice: (tenantId: string, invoiceId: string) =>
+    request<{ received: string; expected: string | null; paid: boolean }>(
+      `/tenants/${tenantId}/invoices/${invoiceId}/verify`,
+      { method: "POST" },
+    ),
+  closePeriod: (
+    tenantId: string,
+    body: { twapUsdPerAda?: number; rateSource?: string; periodStart?: string; periodEnd?: string },
+  ) =>
+    request<{ usage: UsagePeriod | null; invoice: Invoice; created: boolean }>(
+      `/tenants/${tenantId}/billing/close`,
+      { method: "POST", body: JSON.stringify(body) },
+    ),
   directory: (tenantId: string) =>
     request<DirectoryPerson[]>(`/tenants/${tenantId}/directory`),
   createPerson: (

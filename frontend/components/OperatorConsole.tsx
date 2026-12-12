@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, type Tenant } from "@/lib/api";
 import { short } from "@/components/widgets";
 import ProvisionPanel from "@/components/ProvisionPanel";
+import BillingAdmin, { TenantBillingPanel } from "@/components/BillingAdmin";
 
 const NETWORKS = ["preview", "preprod", "mainnet"] as const;
 
@@ -13,6 +14,7 @@ export default function OperatorConsole() {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
   const [provisionId, setProvisionId] = useState<string | null>(null);
+  const [billingId, setBillingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const [name, setName] = useState("");
@@ -55,7 +57,10 @@ export default function OperatorConsole() {
     }
   };
 
-  const run = async (tenant: Tenant, action: "rename" | "suspend" | "archive") => {
+  const run = async (
+    tenant: Tenant,
+    action: "rename" | "suspend" | "unsuspend" | "archive",
+  ) => {
     setBusyId(tenant.id);
     setError(null);
     try {
@@ -65,6 +70,8 @@ export default function OperatorConsole() {
         await api.renameTenant(tenant.id, next);
       } else if (action === "suspend") {
         await api.suspendTenant(tenant.id);
+      } else if (action === "unsuspend") {
+        await api.unsuspendTenant(tenant.id);
       } else {
         await api.archiveTenant(tenant.id);
       }
@@ -147,6 +154,9 @@ export default function OperatorConsole() {
                     <span className={`chip ${archived ? "" : suspended ? "warn" : "on"}`}>
                       {tenant.status}
                     </span>
+                    <span className={`chip ${tenant.provisioned ? "on" : ""}`}>
+                      {tenant.provisioned ? "provisioned" : "not provisioned"}
+                    </span>
                     <em className="tag" title={tenant.ownerKeyHash}>
                       owner {short(tenant.ownerKeyHash, 6, 6)}
                     </em>
@@ -159,7 +169,7 @@ export default function OperatorConsole() {
                     >
                       Save
                     </button>
-                    {!archived && !suspended && (
+                    {!archived && !suspended && !tenant.provisioned && (
                       <button
                         className="secondary"
                         onClick={() =>
@@ -169,6 +179,14 @@ export default function OperatorConsole() {
                         {provisionId === tenant.id ? "Close" : "Provision"}
                       </button>
                     )}
+                    <button
+                      className="secondary"
+                      onClick={() =>
+                        setBillingId((current) => (current === tenant.id ? null : tenant.id))
+                      }
+                    >
+                      {billingId === tenant.id ? "Close billing" : "Billing"}
+                    </button>
                     {!archived && !suspended && (
                       <button
                         className="secondary"
@@ -176,6 +194,15 @@ export default function OperatorConsole() {
                         disabled={busyId === tenant.id}
                       >
                         Suspend
+                      </button>
+                    )}
+                    {!archived && suspended && (
+                      <button
+                        className="secondary"
+                        onClick={() => void run(tenant, "unsuspend")}
+                        disabled={busyId === tenant.id}
+                      >
+                        Reactivate
                       </button>
                     )}
                     {!archived && (
@@ -190,11 +217,14 @@ export default function OperatorConsole() {
                   </div>
                 </div>
                 {provisionId === tenant.id && <ProvisionPanel tenant={tenant} />}
+                {billingId === tenant.id && <TenantBillingPanel tenantId={tenant.id} />}
               </li>
             );
           })}
         </ul>
       )}
+
+      <BillingAdmin />
     </section>
   );
 }

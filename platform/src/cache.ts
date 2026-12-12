@@ -12,6 +12,8 @@ export interface ChainEvent {
   address?: string | null;
   category?: string | null;
   amount: string;
+  /** Real treasury outflow for this event; null when not derivable. */
+  outflowAmount?: string | null;
   assetUnit: string;
   slot?: number | null;
   blockTime?: string | null;
@@ -44,6 +46,7 @@ export async function upsertEvents(
         address: e.address ?? null,
         category: e.category ?? null,
         amount: e.amount,
+        outflowAmount: e.outflowAmount ?? null,
         assetUnit: e.assetUnit,
         slot: e.slot ?? null,
         blockTime: e.blockTime ?? null,
@@ -57,6 +60,7 @@ export async function upsertEvents(
           address: e.address ?? null,
           category: e.category ?? null,
           amount: e.amount,
+          outflowAmount: e.outflowAmount ?? null,
           assetUnit: e.assetUnit,
           slot: e.slot ?? null,
           blockTime: e.blockTime ?? null,
@@ -79,6 +83,7 @@ export async function listEvents(db: PlatformDb, tenantId: string): Promise<Chai
     address: r.address,
     category: r.category,
     amount: r.amount,
+    outflowAmount: r.outflowAmount,
     assetUnit: r.assetUnit,
     slot: r.slot,
     blockTime: r.blockTime,

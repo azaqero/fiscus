@@ -12,6 +12,8 @@ export interface ReportRow {
   address: string | null;
   category: string | null;
   amount: string;
+  /** Real treasury outflow, when known; totals prefer it over `amount`. */
+  outflowAmount: string | null;
   assetUnit: string;
   slot: number | null;
   blockTime: string | null;
@@ -64,7 +66,10 @@ export function buildReport(
 
   const totals = new Map<string, bigint>();
   for (const e of selected) {
-    totals.set(e.assetUnit, (totals.get(e.assetUnit) ?? 0n) + BigInt(e.amount));
+    // Prefer the real treasury outflow; fall back to the artifact amount for
+    // rows cached before `outflow_amount` existed.
+    const value = BigInt(e.outflowAmount ?? e.amount);
+    totals.set(e.assetUnit, (totals.get(e.assetUnit) ?? 0n) + value);
   }
 
   return {
@@ -76,6 +81,7 @@ export function buildReport(
       address: e.address ?? null,
       category: e.category ?? null,
       amount: e.amount,
+      outflowAmount: e.outflowAmount ?? null,
       assetUnit: e.assetUnit,
       slot: e.slot ?? null,
       blockTime: e.blockTime ?? null,

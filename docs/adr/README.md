@@ -23,6 +23,7 @@ rewriting history (supersede old ones explicitly).
 | [0012](0012-postgres-for-platform.md) | PostgreSQL + Drizzle ORM for the platform backend | Accepted |
 | [0013](0013-wallet-connect-vs-sign-in.md) | Wallet connect vs sign-in: two mechanisms, one entry point | Accepted |
 | [0014](0014-approvals-queue.md) | Approvals queue for M-of-N treasury transactions | Accepted (phase 1) |
+| [0015](0015-billing-model.md) | Billing model: hybrid subscription, on-chain settlement, period-TWAP USD valuation | Accepted (MVP implemented); CLI/waiver/multi-asset pending |
 
 ## Convention
 

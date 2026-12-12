@@ -8,6 +8,8 @@ export interface Session {
   kind: "operator" | "user";
   roles: Role[];
   activeTenant: string | null;
+  /** When true the session may only reach billing/payment endpoints. */
+  billingOnly?: boolean;
   expiresAt: number;
 }
 
@@ -18,7 +20,7 @@ export interface SessionStore {
   get(token: string): Session | null;
   update(
     token: string,
-    patch: Partial<Pick<Session, "activeTenant" | "roles">>,
+    patch: Partial<Pick<Session, "activeTenant" | "roles" | "billingOnly">>,
   ): Session | null;
   destroy(token: string): void;
 }

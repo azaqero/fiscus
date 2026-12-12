@@ -111,4 +111,9 @@ export class AuthService {
   setTenant(token: string, tenantId: string, roles: Role[]): Session | null {
     return this.cfg.sessions.update(token, { activeTenant: tenantId, roles });
   }
+
+  /** Toggle the billing-only (payment portal) restriction for a session. */
+  setBillingOnly(token: string, billingOnly: boolean): Session | null {
+    return this.cfg.sessions.update(token, { billingOnly });
+  }
 }

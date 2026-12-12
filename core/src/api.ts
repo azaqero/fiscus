@@ -11,6 +11,7 @@
 // assembles Mesh parts.
 
 import {
+  AppWallet,
   deserializeDatum,
   type Asset,
   type UTxO,
@@ -43,6 +44,31 @@ import {
 /** Minimal provider shape shared by Blockfrost, Yaci and Mesh providers. */
 export interface AddressUtxoProvider {
   fetchAddressUTxOs(address: string): Promise<UTxO[]>;
+}
+
+/**
+ * The subset of a Mesh `TransactionInfo` the cache needs to periodize events
+ * (slot + block time) and to derive the real treasury outflow of a spend (the
+ * tx inputs/outputs). Structural on purpose: `BlockfrostProvider` and
+ * `YaciProvider` both satisfy it.
+ */
+export interface TxInfoLike {
+  slot?: string | number | null;
+  /** POSIX time; providers differ on seconds vs milliseconds, callers normalize. */
+  blockTime?: number | null;
+  inputs?: Array<{ output: { address: string } }>;
+  outputs?: Array<{
+    output: { address: string; amount: Array<{ unit: string; quantity: string }> };
+  }>;
+}
+
+/**
+ * An address provider that can also read a transaction. `fetchTxInfo` is
+ * optional so a read-only cache stays usable with a UTxO-only provider (then
+ * events are not enriched).
+ */
+export interface TxInfoProvider extends AddressUtxoProvider {
+  fetchTxInfo?(hash: string): Promise<TxInfoLike>;
 }
 
 export interface VestingStream {
@@ -83,6 +109,21 @@ export function formatAda(lovelace: bigint | number | string): string {
   const whole = value / 1_000_000n;
   const frac = (value % 1_000_000n).toString().padStart(6, "0").slice(0, 2);
   return `${whole}.${frac} ADA`;
+}
+
+/**
+ * Derive a per-invoice payment address from a billing mnemonic (CIP-1852,
+ * account 0, the given key index). Receive-only: the platform derives the
+ * address to watch and never signs with it.
+ */
+export async function deriveBillingAddress(
+  words: string[],
+  networkId: 0 | 1,
+  index: number,
+): Promise<string> {
+  const wallet = new AppWallet({ networkId, key: { type: "mnemonic", words } });
+  await wallet.init();
+  return wallet.getPaymentAddress(0, index);
 }
 
 // ------------------------------- reads ---------------------------------------

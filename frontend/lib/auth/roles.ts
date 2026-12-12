@@ -116,6 +116,12 @@ export const SCREEN_META: Record<ScreenKey, ScreenMeta> = {
     verb: "Open reports",
     oneLiner: "Payroll, grants, budget, cashflow and audit reports; CSV or PDF.",
   },
+  billing: {
+    label: "Billing",
+    group: "Workspace",
+    verb: "Review billing",
+    oneLiner: "Plan, usage and invoices for this workspace.",
+  },
 };
 
 const SCREEN_GROUP_ORDER: ScreenGroup[] = ["Treasury", "Payroll", "Records", "Workspace"];

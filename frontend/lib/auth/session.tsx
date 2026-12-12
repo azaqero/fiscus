@@ -16,6 +16,7 @@ export interface Session {
   kind: "operator" | "user";
   roles: Role[];
   activeTenant: string | null;
+  billingOnly?: boolean;
   tenants: TenantSummary[];
 }
 
@@ -47,6 +48,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         kind: me.kind,
         roles: me.roles as Role[],
         activeTenant: me.activeTenant,
+        billingOnly: me.billingOnly,
         tenants: me.tenants.map((t) => ({ ...t, roles: t.roles as Role[] })),
       });
     } catch {
@@ -69,6 +71,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
             ...current,
             activeTenant: result.activeTenant,
             roles,
+            billingOnly: result.billingOnly,
             tenants: current.tenants.map((t) =>
               t.id === result.activeTenant ? { ...t, roles } : t,
             ),

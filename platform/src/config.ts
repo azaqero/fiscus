@@ -13,6 +13,8 @@ export interface PlatformConfig {
   enabled: boolean;
   /** Hard ceiling for how long an approval proposal may stay open. */
   approvalTtlMs: number;
+  /** BIP-39 words used to derive per-invoice receive addresses (optional). */
+  billingMnemonic?: string;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): PlatformConfig {
@@ -25,5 +27,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): PlatformConfig
       .filter(Boolean),
     enabled: env.PLATFORM_BACKEND === "1" || env.PLATFORM_BACKEND === "true",
     approvalTtlMs: Number(env.PLATFORM_APPROVAL_TTL_MS ?? 24 * 60 * 60 * 1000),
+    billingMnemonic: (env.PLATFORM_BILLING_MNEMONIC ?? "").trim() || undefined,
   };
 }
