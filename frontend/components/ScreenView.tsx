@@ -42,6 +42,7 @@ import PaymentForm from "@/components/PaymentForm";
 import DirectoryView from "@/components/DirectoryView";
 import RolesView from "@/components/RolesView";
 import StreamForm from "@/components/StreamForm";
+import OperatorConsole from "@/components/OperatorConsole";
 
 type Status = { kind: "idle" | "busy" | "ok" | "error"; message?: string };
 
@@ -183,6 +184,28 @@ export default function ScreenView({ screen }: { screen: ScreenKey }) {
 
   if (!session) return null;
 
+  // The operator console manages tenant records, not a tenant's treasury, so it
+  // does not need a deployment record or a provider.
+  if (screen === "platform-console") {
+    return (
+      <div className="app">
+        <header className="page-head">
+          <div className="crumb">
+            <Link href="/app">Fiscus</Link>
+            <span className="crumb-sep">/</span>
+            <span>{SCREEN_META[screen].group}</span>
+          </div>
+          <h1 className="page-title">{SCREEN_META[screen].label}</h1>
+          <p className="page-sub">
+            Provision and manage customer workspaces. Customer treasuries stay out of this
+            view by design.
+          </p>
+        </header>
+        <OperatorConsole />
+      </div>
+    );
+  }
+
   if (!snapshot.providerUrl) {
     return (
       <div className="app">
@@ -287,30 +310,6 @@ export default function ScreenView({ screen }: { screen: ScreenKey }) {
   let body: React.ReactNode;
 
   switch (screen) {
-    case "platform-console":
-      body = (
-        <section className="position">
-          <span className="eyebrow">Platform operator</span>
-          <p className="role-line">
-            You operate the platform: tenant provisioning, the tenant directory and
-            reports. Customer treasuries stay out of this view by design.
-          </p>
-          <div className="chips">
-            <span className="chip">
-              {session.tenants.length} workspace
-              {session.tenants.length === 1 ? "" : "s"}
-            </span>
-            <span className="chip">tenant lifecycle</span>
-            <span className="chip">reports</span>
-          </div>
-          <p className="hint">
-            Provisioning and tenant updates run through the platform API; this view is
-            read-only.
-          </p>
-        </section>
-      );
-      break;
-
     case "reports":
       body = <ReportsView tenantId={tenant.id} explorer={explorer} />;
       break;

@@ -77,6 +77,16 @@ export interface RoleAssignment {
   grantedAt: string;
 }
 
+export interface Tenant {
+  id: string;
+  name: string;
+  network: string;
+  ownerKeyHash: string;
+  status: string;
+  deploymentPath: string | null;
+  createdAt: string;
+}
+
 export type ProposalKind = "payment" | "stream" | "policy";
 export type ProposalStatus = "pending" | "ready" | "submitted" | "cancelled" | "expired";
 
@@ -129,6 +139,15 @@ export const api = {
     }),
   logout: () => request<{ ok: boolean }>("/auth/logout", { method: "POST" }),
   me: () => request<Me>("/me"),
+  tenants: () => request<Tenant[]>("/tenants"),
+  createTenant: (body: { name: string; network: string; ownerKeyHash: string }) =>
+    request<Tenant>("/tenants", { method: "POST", body: JSON.stringify(body) }),
+  renameTenant: (id: string, name: string) =>
+    request<Tenant>(`/tenants/${id}`, { method: "PATCH", body: JSON.stringify({ name }) }),
+  suspendTenant: (id: string) =>
+    request<Tenant>(`/tenants/${id}/suspend`, { method: "POST" }),
+  archiveTenant: (id: string) =>
+    request<Tenant>(`/tenants/${id}/archive`, { method: "POST" }),
   switchTenant: (id: string) =>
     request<{ activeTenant: string | null; roles: string[] }>("/session/tenant", {
       method: "POST",
