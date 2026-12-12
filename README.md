@@ -10,6 +10,8 @@ trail. See [`spec/`](spec/) for the protocol specification and
 an output paid to the auditor. The audit trail is not an app query — it is a
 UTxO the payer cannot skip, redirect or mislabel.
 
+**Start here:** [run the app](#run-the-app-in-one-command) · [what you need](#before-you-run) · [preprod evidence](#live-on-preprod) · [how it differs](#how-this-differs-from-a-treasury-dashboard) · [security evidence](SECURITY.md)
+
 ## Team
 
 Solo submission — Gustavo (`@azaqero` on GitHub).
@@ -40,6 +42,25 @@ The treasury has run on preprod: a 2-signer payout landed
 (tx `7241c37b2eef…`) and minted its receipt, while the same payout with one
 signer and the same payout to a non-allowlisted address were refused by the
 validators and never reached a block. Details in [`SECURITY.md`](SECURITY.md).
+
+## Before you run
+
+Requirements for the judged path:
+
+- **Node 22+** (declared in every `package.json`; CI uses 22).
+- **[`just`](https://just.systems)** on your PATH.
+- **Aiken** (`aiken`) for `just build` / `just test`; CI pins `v1.1.24`.
+- Optional: **`yaci-devkit`** (`npm i -g @bloxbean/yaci-devkit`) for `just demo`
+  and the devnet e2e. Without it the devnet test skips cleanly.
+- Optional: **PostgreSQL** — only for the operator backend (`platform/`). The
+  protocol, the CLI, the dApp and `just test` do not need it.
+
+| You want to… | Needs |
+|---|---|
+| build and test the protocol | Node, `just`, Aiken |
+| run the dApp against preprod | Node, `just`; a Blockfrost-compatible provider URL, pasted in the UI |
+| run the full flow and the attacks on a local devnet | the above + `yaci-devkit` |
+| run the operator workspace, RBAC, billing, approvals | the platform backend + PostgreSQL |
 
 ## Run the app in one command
 
@@ -107,12 +128,13 @@ fiscus/
 ```bash
 just build    # Build all components (on-chain first, so the blueprint exists)
 just test     # Build the blueprint, then run every component's tests in order
+just demo     # Ephemeral devnet: onboarding, payout + receipt, every attack
 just clean    # Remove build artifacts
 ```
 
-`just test` runs on a bare machine: the platform suite needs PostgreSQL, so it is
-opt-in through `PLATFORM_TEST_DB_URL`. With the variable unset the aggregate logs
-that the platform tests were skipped and finishes green; to run them:
+`just test` is green on a bare machine. The platform suite is the only part that
+needs PostgreSQL, so it is opt-in through `PLATFORM_TEST_DB_URL`; without it the
+aggregate prints `platform · tests skipped` and exits 0. To run it:
 
 ```bash
 PLATFORM_TEST_DB_URL=postgres://fiscus:fiscus@localhost:5432/fiscus just test-platform
@@ -120,9 +142,10 @@ PLATFORM_TEST_DB_URL=postgres://fiscus:fiscus@localhost:5432/fiscus just test-pl
 
 ## Development
 
-`build`, `test`, and `clean` run from the top level. Some components also expose a long-running `dev` — a watch mode, a local devnet, or a REPL. Not every component has one (it's optional), so check with `just -f <dir>/Justfile --list` and run it directly, e.g. `just -f <dir>/Justfile dev`.
-
-When a component provisions a local devnet, its `dev` writes the connection details into `.env` and the off-chain component connects to it automatically; with no local devnet it falls back to Demeter's Blockfrost-compatible API (needs `DEMETER_API_KEY`). You never wire this by hand — it follows the presence of `INDEXER_URL` in `.env`.
+`build`, `test` and `clean` are the only aggregated targets. Long-running modes
+(watch, persistent devnet) are per component: list them with
+`just -f <dir>/Justfile --list` and run one directly, e.g.
+`just -f devnet/Justfile dev`.
 
 ## CI
 
@@ -207,12 +230,9 @@ PLATFORM_BACKEND=1 PLATFORM_DB_URL=postgres://fiscus:fiscus@localhost:5432/fiscu
 ```
 
 Endpoints: `/auth/nonce`, `/auth/login`, `/auth/logout`, `/me`, `/tenants[...]`,
-`/tenants/:id/roles`, `/tenants/:id/directory`, `/tenants/:id/reports[...]`. **Two-phase onboarding**
-(operator builds an unsigned tx, the Owner signs with a CIP-30 wallet) is planned;
-the role source of truth is the DB, with an on-chain mirror documented as a
-future (**hybrid**) option.
-
-**Two-phase onboarding** is implemented on the platform:
+`/tenants/:id/roles`, `/tenants/:id/directory`, `/tenants/:id/reports[...]`.
+Roles come from the DB, with an on-chain mirror documented as a future
+(**hybrid**) option. **Two-phase onboarding** is implemented:
 
 ```bash
 # 1. Operator prepares an unsigned tx (paid by the Owner's address)
