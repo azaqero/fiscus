@@ -1,5 +1,8 @@
+import { randomUUID } from "node:crypto";
+
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { operators } from "../src/db/schema.js";
 import { assignRole, listRoles, revokeRole, RoleError } from "../src/rolesAdmin.js";
 import { createTenant } from "../src/tenants.js";
 import { setupTestDb, teardownTestDb, type TestDb } from "./helpers.js";
@@ -76,6 +79,32 @@ describe("assignRole", () => {
     await expect(
       assignRole(ctx.db, { tenantId, actor: owner, keyHash: member, role: "operator" }),
     ).rejects.toMatchObject({ status: 403, message: "platform_role_not_assignable" });
+  });
+
+  it("refuses a tenant role for a key in the operator allowlist", async () => {
+    await expect(
+      assignRole(ctx.db, {
+        tenantId,
+        actor: owner,
+        keyHash: member,
+        role: "signer",
+        operatorAllowlist: [member],
+      }),
+    ).rejects.toMatchObject({ status: 409, message: "operator_cannot_hold_tenant_role" });
+  });
+
+  it("refuses a tenant role for an active operator", async () => {
+    const operator = "d".repeat(56);
+    await ctx.db.insert(operators).values({
+      id: randomUUID(),
+      walletKeyHash: operator,
+      role: "operator",
+      active: true,
+      createdAt: new Date().toISOString(),
+    });
+    await expect(
+      assignRole(ctx.db, { tenantId, actor: owner, keyHash: operator, role: "signer" }),
+    ).rejects.toMatchObject({ status: 409, message: "operator_cannot_hold_tenant_role" });
   });
 
   it("rejects an unknown tenant", async () => {

@@ -8,7 +8,7 @@ import { ROLES } from "@fiscus/core";
 import { and, eq } from "drizzle-orm";
 
 import type { PlatformDb } from "./db/client.js";
-import { roleAssignments } from "./db/schema.js";
+import { operators, roleAssignments } from "./db/schema.js";
 import { writeAudit } from "./repo.js";
 import { getTenant } from "./tenants.js";
 
@@ -43,6 +43,8 @@ export interface AssignRoleInput {
   actor: string;
   keyHash: string;
   role: string;
+  /** Platform operator allowlist; an operator must not be a tenant member. */
+  operatorAllowlist?: string[];
 }
 
 export interface RoleAssignmentView {
@@ -59,6 +61,18 @@ export async function assignRole(
   const { keyHash, role } = validate(input.keyHash, input.role);
   const tenant = await getTenant(db, input.tenantId);
   if (!tenant) throw new RoleError("tenant_not_found", 404);
+
+  // A platform operator must never be a tenant member: the operator layer runs
+  // the vendor platform and must not touch customer treasuries. Refuse to grant
+  // a tenant role to a key that acts as an operator.
+  const operator = await db
+    .select({ id: operators.id })
+    .from(operators)
+    .where(and(eq(operators.walletKeyHash, keyHash), eq(operators.active, true)))
+    .limit(1);
+  if (operator[0] || input.operatorAllowlist?.includes(keyHash)) {
+    throw new RoleError("operator_cannot_hold_tenant_role", 409);
+  }
 
   const grantedAt = new Date().toISOString();
   const [row] = await db

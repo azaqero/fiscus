@@ -507,6 +507,7 @@ app.post("/tenants/:id/roles", async (c) => {
       actor: guard.session.keyHash,
       keyHash: body.keyHash,
       role: body.role,
+      operatorAllowlist: config.operatorAllowlist,
     });
     return c.json(assignment, assignment.created ? 201 : 200);
   } catch (error) {
