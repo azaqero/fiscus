@@ -133,6 +133,11 @@ export const api = {
     request<Report>(`/tenants/${tenantId}/reports/${type}`),
   directory: (tenantId: string) =>
     request<DirectoryPerson[]>(`/tenants/${tenantId}/directory`),
+  updatePerson: (tenantId: string, personId: string, displayName: string) =>
+    request<DirectoryPerson>(`/tenants/${tenantId}/directory/${personId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ displayName }),
+    }),
   proposals: (tenantId: string) =>
     request<Proposal[]>(`/tenants/${tenantId}/proposals`),
   createProposal: (

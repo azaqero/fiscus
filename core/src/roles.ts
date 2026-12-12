@@ -17,6 +17,7 @@ export type Role = (typeof ROLES)[number];
 export const SCREENS = [
   "platform-console",
   "settings",
+  "directory",
   "treasury",
   "payroll",
   "streams",
@@ -39,6 +40,7 @@ export const UI_VISIBILITY: Record<Role, RolePermissions> = {
   operator: { "platform-console": "edit" },
   owner: {
     settings: "edit",
+    directory: "edit",
     treasury: "read",
     payroll: "read",
     streams: "read",
@@ -48,6 +50,7 @@ export const UI_VISIBILITY: Record<Role, RolePermissions> = {
   },
   signer: {
     settings: "read",
+    directory: "read",
     treasury: "read",
     payments: "read",
     approvals: "edit",
@@ -56,6 +59,7 @@ export const UI_VISIBILITY: Record<Role, RolePermissions> = {
   },
   payroll: {
     settings: "read",
+    directory: "edit",
     treasury: "read",
     payroll: "edit",
     streams: "edit",
@@ -64,6 +68,7 @@ export const UI_VISIBILITY: Record<Role, RolePermissions> = {
   },
   treasurer: {
     settings: "read",
+    directory: "read",
     treasury: "read",
     payroll: "read",
     streams: "read",
@@ -73,6 +78,7 @@ export const UI_VISIBILITY: Record<Role, RolePermissions> = {
     reports: "read",
   },
   funder: {
+    directory: "read",
     treasury: "read",
     funding: "edit",
     receipts: "read",
@@ -85,6 +91,7 @@ export const UI_VISIBILITY: Record<Role, RolePermissions> = {
   },
   auditor: {
     settings: "read",
+    directory: "read",
     treasury: "read",
     payroll: "read",
     streams: "read",

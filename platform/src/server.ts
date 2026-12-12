@@ -20,6 +20,7 @@ import {
   listPeople,
   resolveAddress,
   serializePerson,
+  updatePerson,
 } from "./directory.js";
 import { toCsv } from "./export.js";
 import { toPdf } from "./pdf.js";
@@ -555,6 +556,32 @@ app.post("/tenants/:id/directory", async (c) => {
   } catch (error) {
     const h = handle(error);
     return c.json({ error: h.error }, h.status);
+  }
+});
+
+app.patch("/tenants/:id/directory/:personId", async (c) => {
+  const guard = require(c, "directory:full");
+  if (guard.error) return c.json({ error: "unauthorized" }, guard.status);
+  const id = c.req.param("id");
+  if (guard.session.activeTenant !== id) return c.json({ error: "forbidden" }, 403);
+  const body = await c.req.json<{
+    displayName?: string;
+    email?: string | null;
+    entity?: string | null;
+    department?: string | null;
+    roleHint?: string | null;
+  }>();
+  try {
+    const person = await updatePerson(db, {
+      tenantId: id,
+      id: c.req.param("personId"),
+      actor: guard.session.keyHash,
+      ...body,
+    });
+    return c.json(serializePerson(person, guard.session.roles));
+  } catch (error) {
+    const failure = handle(error);
+    return c.json({ error: failure.error }, failure.status);
   }
 });
 

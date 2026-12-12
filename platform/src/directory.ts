@@ -228,3 +228,54 @@ export async function resolveAddress(
     .limit(1);
   return row ?? null;
 }
+
+
+export interface UpdatePersonInput {
+  tenantId: string;
+  id: string;
+  actor: string;
+  displayName?: string;
+  email?: string | null;
+  entity?: string | null;
+  department?: string | null;
+  roleHint?: string | null;
+}
+
+/** Rename or re-describe a directory person. Addresses have their own route. */
+export async function updatePerson(
+  db: PlatformDb,
+  input: UpdatePersonInput,
+): Promise<DirectoryPerson> {
+  const person = await getPerson(db, input.tenantId, input.id);
+  if (!person) throw new DirectoryError("not_found", 404);
+  let displayName = person.displayName;
+  if (input.displayName !== undefined) {
+    const trimmed = input.displayName.trim();
+    if (trimmed.length === 0 || trimmed.length > 120) {
+      throw new DirectoryError("invalid_display_name");
+    }
+    displayName = trimmed;
+  }
+
+  await db
+    .update(directoryPeople)
+    .set({
+      displayName,
+      email: input.email === undefined ? person.email : input.email,
+      entity: input.entity === undefined ? person.entity : input.entity,
+      department: input.department === undefined ? person.department : input.department,
+      roleHint: input.roleHint === undefined ? person.roleHint : input.roleHint,
+      updatedAt: new Date().toISOString(),
+    })
+    .where(eq(directoryPeople.id, input.id));
+  await writeAudit(db, {
+    tenantId: input.tenantId,
+    actor: input.actor,
+    action: "directory.update",
+    target: input.id,
+  });
+
+  const updated = await getPerson(db, input.tenantId, input.id);
+  if (!updated) throw new DirectoryError("not_found", 404);
+  return updated;
+}

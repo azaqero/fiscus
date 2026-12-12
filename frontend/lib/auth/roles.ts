@@ -52,6 +52,12 @@ export const SCREEN_META: Record<ScreenKey, ScreenMeta> = {
     verb: "Review policy",
     oneLiner: "Threshold, period cap, categories, allowlist and apply delay.",
   },
+  directory: {
+    label: "Directory",
+    group: "Payroll",
+    verb: "Manage directory",
+    oneLiner: "People and payment addresses used across payroll and approvals.",
+  },
   treasury: {
     label: "Treasury",
     group: "Treasury",

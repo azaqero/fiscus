@@ -71,7 +71,7 @@ These invariants are what justify the model:
 | Configure governance (signers, limits, allowlist) | — | edit | read | read | read | — | — | read |
 | Assign roles | read | edit | — | — | — | — | — | — |
 | Close treasury | — | edit | — | — | — | — | — | — |
-| Beneficiary registry & streams | — | read | — | edit | read | — | own | read |
+| Beneficiary registry & streams | — | edit | read | edit | read | read | own | read |
 | Prepare disbursement | — | — | — | — | edit | — | — | — |
 | Approve disbursement | — | edit\* | edit | — | — | — | — | — |
 | Fund treasury | — | edit\*\* | — | — | read | edit | — | — |
@@ -94,7 +94,7 @@ controls.
 | **Platform console** (create/deprecate tenants) | ✏ | — | — | — | — | — | — | — |
 | **Organization settings** (governance, roles, allowlist, close) | 👁 | ✏ | 👁 | 👁 | 👁 | — | — | 👁 |
 | **Treasury overview** (balance, period-cap usage, policy summary) | — | 👁 | 👁 | 👁 | 👁 | 👁 | — | 👁 |
-| **Beneficiaries & payroll registry** | — | 👁 | — | ✏ | 👁 | — | — | 👁 |
+| **Beneficiaries & payroll registry** | — | ✏ | 👁 | ✏ | 👁 | 👁 | — | 👁 |
 | **Streams** (create/edit salary & grant terms) | — | 👁 | — | ✏ | 👁 | — | ◐ | 👁 |
 | **Payments / disbursements** (prepare & execute) | — | 👁 | 👁 | — | ✏ | — | — | 👁 |
 | **Approvals queue** (sign pending disbursements) | — | ✏\* | ✏ | — | — | — | — | — |

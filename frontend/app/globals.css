@@ -921,6 +921,39 @@ input.grow {
   margin: 0;
 }
 
+/* --- directory ------------------------------------------------------------ */
+.directory-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.directory-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px dashed var(--border);
+}
+
+.directory-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  flex-wrap: wrap;
+}
+
+.directory-main input {
+  max-width: 260px;
+}
+
+.directory-name {
+  font-weight: 600;
+}
+
 /* --- payment form --------------------------------------------------------- */
 .payment-form {
   display: grid;

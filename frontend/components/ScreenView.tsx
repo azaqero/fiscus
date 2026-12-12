@@ -38,6 +38,7 @@ import ChainNotice from "@/components/ChainNotice";
 import ReportsView from "@/components/ReportsView";
 import ApprovalsView from "@/components/ApprovalsView";
 import PaymentForm from "@/components/PaymentForm";
+import DirectoryView from "@/components/DirectoryView";
 
 type Status = { kind: "idle" | "busy" | "ok" | "error"; message?: string };
 
@@ -64,6 +65,9 @@ function capabilityLabel(screen: ScreenKey, permission: Permission | null): stri
     return "CLI only";
   }
   if (screen === "reports") return "export enabled";
+  if (screen === "directory") {
+    return permission === "edit" ? "manage directory" : "read-only";
+  }
   if (screen === "payments") {
     return permission === "edit" ? "prepare payments" : "read-only";
   }
@@ -306,6 +310,19 @@ export default function ScreenView({ screen }: { screen: ScreenKey }) {
 
     case "reports":
       body = <ReportsView tenantId={tenant.id} explorer={explorer} />;
+      break;
+
+    case "directory":
+      body = (
+        <section className="position">
+          <span className="eyebrow">Directory</span>
+          <p className="hint">
+            Names shown across Payments and Approvals.
+            {permission === "edit" ? "" : " Read-only for your role."}
+          </p>
+          <DirectoryView tenantId={tenant.id} canWrite={permission === "edit"} />
+        </section>
+      );
       break;
 
     case "settings":
