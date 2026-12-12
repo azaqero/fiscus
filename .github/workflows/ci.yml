@@ -24,7 +24,7 @@ jobs:
           cache: npm
           cache-dependency-path: core/package-lock.json
       - run: npm ci
-      - run: npx tsc
+      - run: npm run typecheck
 
   on-chain:
     name: on-chain
@@ -71,7 +71,7 @@ jobs:
         working-directory: core
         run: |
           npm ci
-          npx tsc
+          npm run build
       - name: Install platform
         working-directory: platform
         run: npm ci
@@ -97,7 +97,7 @@ jobs:
         working-directory: core
         run: |
           npm ci
-          npx tsc
+          npm run build
       - name: Install frontend
         working-directory: frontend
         run: npm ci
