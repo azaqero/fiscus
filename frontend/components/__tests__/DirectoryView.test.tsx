@@ -24,7 +24,7 @@ const person: DirectoryPerson = {
 describe("DirectoryView", () => {
   beforeEach(() => {
     vi.mocked(api.directory).mockResolvedValue([person]);
-    vi.mocked(api.updatePerson).mockResolvedValue({ ...person, displayName: "Gustavo" });
+    vi.mocked(api.updatePerson).mockResolvedValue({ ...person, displayName: "Alex" });
     vi.mocked(api.createPerson).mockResolvedValue({ ...person, id: "p2", displayName: "Nuevo" });
     vi.mocked(api.addAddress).mockResolvedValue(person);
   });
@@ -35,10 +35,10 @@ describe("DirectoryView", () => {
 
     const input = await screen.findByLabelText("Name for Firmante 2");
     await user.clear(input);
-    await user.type(input, "Gustavo");
+    await user.type(input, "Alex");
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    expect(api.updatePerson).toHaveBeenCalledWith("t1", "p1", "Gustavo");
+    expect(api.updatePerson).toHaveBeenCalledWith("t1", "p1", "Alex");
   });
 
   it("creates a person", async () => {

@@ -37,10 +37,10 @@ describe("updatePerson", () => {
       tenantId,
       id: person.id,
       actor: owner,
-      displayName: "Gustavo",
+      displayName: "Alex",
     });
 
-    expect(updated.displayName).toBe("Gustavo");
+    expect(updated.displayName).toBe("Alex");
     expect(updated.addresses).toHaveLength(1);
   });
 
