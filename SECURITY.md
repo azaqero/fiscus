@@ -19,9 +19,12 @@ from the repository.
 | One receipt per outflow, forced category, forced auditor | `disbursement_receipt` minting policy | **ours** (`on-chain/validators/receipt.ak`) |
 | A closed treasury cannot reopen | wallet NFT burn + admin signature | contracts-library |
 
-The platform backend (`platform/`) is **not** in the trust path: it never holds
-a key and cannot move funds. A compromise there costs roles and metadata, not
-the treasury. This is deliberate and is why billing has no on-chain contract.
+The platform backend (`platform/`) is **not** in the trust path for customer
+funds: it never holds a key to the treasury and cannot move treasury funds. It
+may hold a separate, optional billing key used only to derive invoice receive
+addresses for its own fees; a compromise there costs roles, metadata and
+uncollected fees, not the treasury. This is deliberate and is why billing has
+no on-chain contract.
 
 ## Threat model
 
@@ -40,15 +43,16 @@ funds), chain provider (untrusted for truth), external attacker.
 | A payer skips the audit trail | receipt policy | one receipt per watched-source spend, forced to the auditor, no burn |
 | A payer mislabels an expense | receipt policy | the category is a policy parameter and must match the inline datum |
 | Funds go to an attacker's address | allowlist spender | destination must be allowlisted; the change returns to the admin |
-| A forged approval in the browser | platform (outside the trust path) | witnesses are attributed by session key hash; the platform never holds a key |
+| A forged approval in the browser | platform (outside the trust path) | witnesses are attributed by session key hash; the platform holds no treasury key |
 | An operator grants itself tenant powers | platform | segregation of duties and role validation, with tests |
 | The provider lies | provider | the validator is the source of truth; a provider can delay or hide, not forge |
 | A signer key is compromised | out of scope | 2-of-3 means one key is not enough; a compromised quorum is unrecoverable by design |
 | A reused library bug | dependency | disclosed (beta, unaudited); the surface is limited to the library components |
 
 The platform is deliberately **not** in this list as a custody or signing
-component: it cannot move funds, so its compromise costs metadata and roles, not
-the treasury.
+component for customer funds: it cannot move treasury funds, so its compromise
+costs metadata and roles, not the treasury. The optional billing key only
+receives platform fees at per-invoice addresses.
 
 ## Attack matrix
 

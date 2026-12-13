@@ -1,6 +1,6 @@
 # Fiscus frontend (Next.js, local-first)
-# Part of fiscus. Runs with its own Next server because the demo runner needs a
-# local Node process; there is no static export and no hosted build.
+# Part of fiscus. The judged path uses the Next dev server. An optional static
+# export (`build-static`) is available for hosts without Node/SSH.
 #
 # The app reads the tenant deployment record from public/deployments/<tenant>.json
 # (copied from ../deployments). Chain access is configured in the UI at runtime
@@ -25,9 +25,13 @@ sync-deployments:
 dev: _install _dep sync-deployments
     npm run dev
 
-# Type-check + production build (server mode; no static export).
+# Type-check + production build (server mode).
 build: _install _dep sync-deployments
     npm run build
+
+# Optional static export for a host without Node/SSH. Upload `out/`.
+build-static: _install _dep sync-deployments
+    STATIC_EXPORT=1 npm run build
 
 # Type-check and component tests (the aggregate `just test` runs this).
 test: _install _dep sync-deployments
