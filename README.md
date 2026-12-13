@@ -33,7 +33,8 @@ checks · 10 off-chain + 39 frontend tests · `just frontend` in one command.
 
 ## Team
 
-Solo submission — Gustavo (`@azaqero` on GitHub).
+Solo submission — Gustavo (`@azaqero` on GitHub), 18 years shipping and
+operating production systems. Profile: [consultores-tic.com](https://consultores-tic.com).
 
 **Pitch:** [`Fiscus-pitch.pdf`](Fiscus-pitch.pdf) · **Security:** [`SECURITY.md`](SECURITY.md)
 
