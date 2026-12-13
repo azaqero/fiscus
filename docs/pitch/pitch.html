@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Fiscus — pitch</title>
+<style>
+  @page { size: 1280px 720px; margin: 0; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html, body { margin: 0; padding: 0; font-family: "Inter", "DejaVu Sans", sans-serif; color: #0f172a; }
+  .slide {
+    width: 1280px; height: 720px; page-break-after: always;
+    padding: 58px 76px; position: relative; background: #f8fafc;
+    display: flex; flex-direction: column; justify-content: flex-start;
+  }
+  .slide:last-child { page-break-after: auto; }
+  .dark { background: #0b1220; color: #e6edf7; }
+  .kicker { font-size: 17px; letter-spacing: .17em; text-transform: uppercase; color: #0f766e; font-weight: 700; margin-bottom: 16px; }
+  .dark .kicker { color: #5eead4; }
+  h1 { font-size: 62px; line-height: 1.05; margin: 0 0 22px; letter-spacing: -.02em; }
+  h2 { font-size: 40px; line-height: 1.12; margin: 0 0 24px; letter-spacing: -.01em; }
+  p, li { font-size: 22px; line-height: 1.4; }
+  .lead { font-size: 26px; color: #334155; }
+  .dark .lead, .dark p, .dark li { color: #cbd5e1; }
+  .big { font-size: 32px; font-weight: 700; line-height: 1.28; }
+  .small { font-size: 17px; color: #64748b; }
+  .dark .small { color: #94a3b8; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+  .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 22px 24px; }
+  .dark .card { background: #131c2e; border-color: #22304a; }
+  .card h3 { margin: 0 0 8px; font-size: 22px; }
+  .card p { font-size: 18px; margin: 0; color: #475569; }
+  .dark .card p { color: #94a3b8; }
+  ul { margin: 0; padding-left: 24px; }
+  li { margin-bottom: 9px; }
+  .quote { border-left: 6px solid #0d9488; padding-left: 22px; font-size: 28px; font-style: italic; color: #0f172a; }
+  .dark .quote { color: #e6edf7; }
+  .mono { font-family: "DejaVu Sans Mono", monospace; font-size: 17px; color: #0f766e; }
+  table { width: 100%; border-collapse: collapse; font-size: 18px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
+  th { color: #64748b; font-weight: 600; font-size: 14px; text-transform: uppercase; letter-spacing: .07em; }
+  td.no { color: #b91c1c; font-weight: 700; }
+  td.yes { color: #047857; font-weight: 700; }
+  .foot { position: absolute; left: 76px; right: 76px; bottom: 28px; font-size: 14px; color: #94a3b8; display: flex; justify-content: space-between; }
+  .center { justify-content: center; }
+  .chart { display: flex; align-items: flex-end; gap: 30px; margin-top: 6px; }
+  .col { flex: 1; display: flex; flex-direction: column; align-items: center; }
+  .track { width: 100%; display: flex; align-items: flex-end; }
+  .barwrap { width: 100%; position: relative; display: flex; align-items: flex-end; }
+  .fill { width: 100%; height: 100%; background: linear-gradient(180deg, #14b8a6, #0f766e); border-radius: 10px 10px 0 0; }
+  .val { position: absolute; left: 0; right: 0; top: -26px; text-align: center; font-size: 19px; font-weight: 800; color: #0f766e; }
+  .name { font-size: 15px; color: #64748b; margin-top: 7px; text-align: center; min-height: 34px; }
+  .stack { display: flex; height: 54px; border-radius: 10px; overflow: hidden; margin-top: 8px; }
+  .seg { display: flex; align-items: center; justify-content: center; color: #fff; font-size: 14px; font-weight: 700; }
+  .legend { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 10px; font-size: 14px; color: #475569; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+  .note { font-size: 15px; color: #64748b; margin-top: 8px; }
+  .big-num { font-size: 58px; font-weight: 800; letter-spacing: -.03em; color: #0f766e; line-height: 1; }
+  .dark .big-num { color: #5eead4; }
+</style>
+</head>
+<body>
+
+<!-- 1 -->
+<section class="slide dark center">
+  <div class="kicker">Cardano DevX Hackathon 2026</div>
+  <h1>Fiscus</h1>
+  <p class="big" style="max-width: 1040px;">Every payment leaves a receipt.<br/>The payer cannot skip it, change it, or choose the auditor.</p>
+  <p class="lead" style="margin-top: 28px;">Policy-controlled payouts · vesting streams · one on-chain receipt per outflow</p>
+  <p style="margin-top: 34px; font-size: 17px; color: #94a3b8;">18 years shipping production systems · solo build · live on the Cardano test network (preprod)</p>
+</section>
+
+<!-- 2 -->
+<section class="slide">
+  <div class="kicker">The problem</div>
+  <h2>A DAO pays its team with a multisig and a spreadsheet.<br/>Then an auditor asks for the trail.</h2>
+  <div class="grid2" style="margin-top: 6px;">
+    <div>
+      <div class="quote">“Handing an allocator or auditor a policy-controlled disbursement trail by default.”</div>
+      <p class="lead" style="margin-top: 20px;">AlphaGrowth's DeFi audit calls this a <strong>missing capability</strong> — not missing demand.</p>
+    </div>
+    <div>
+      <div class="card" style="margin-bottom: 14px;">
+        <h3>The real cost</h3>
+        <p>Not the network fee. The treasury manager's time, the risk of mistakes, and the inability to prove anything to an auditor or an investor.</p>
+      </div>
+      <div class="card">
+        <h3>What exists today</h3>
+        <p>Multisig wallets enforce <em>who can spend</em>. Nothing enforces <em>what the spend is</em>, and nothing leaves a trail the payer cannot avoid.</p>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>Source: AlphaGrowth, Cardano DeFi audit (Sep 2026)</span><span>1 / 9</span></div>
+</section>
+
+<!-- 3 -->
+<section class="slide dark">
+  <div class="kicker">The idea</div>
+  <h2>Every outflow mints one receipt. On-chain. With a forced category. To the auditor.</h2>
+  <div class="grid3" style="margin-top: 10px;">
+    <div class="card">
+      <h3>1 · Policy treasury</h3>
+      <p>2-of-3 signers, a spending limit per period, and an approved recipient list. The smart contract refuses what breaks the rule.</p>
+    </div>
+    <div class="card">
+      <h3>2 · Streams</h3>
+      <p>Salaries and grants as linear vesting. Each claim is a real payout, not a spreadsheet row.</p>
+    </div>
+    <div class="card">
+      <h3>3 · Audit trail</h3>
+      <p>One <span class="mono">disbursement_receipt</span> token per outflow. The category and the auditor are enforced by the token rule.</p>
+    </div>
+  </div>
+  <p class="lead" style="margin-top: 26px;">The payer cannot mint a receipt without an outflow, cannot pick the auditor, and cannot relabel the expense. That is the product. The receipt token is a record, not an investment.</p>
+  <div class="foot"><span>One own smart contract + three library components · no fundraising token</span><span>2 / 9</span></div>
+</section>
+
+<!-- 4 -->
+<section class="slide">
+  <div class="kicker">What is live</div>
+  <h2>Real on preprod. Reproducible on a local test network.</h2>
+  <table>
+    <tr><th>Capability</th><th>Where</th><th>Status</th></tr>
+    <tr><td>Treasury: 2-of-3 signers, 50 ADA spending limit per period, approved recipients</td><td>preprod</td><td class="yes">live, verified</td></tr>
+    <tr><td>Honest payout + receipt at the auditor</td><td>preprod</td><td class="yes">landed (tx 7241c37b…)</td></tr>
+    <tr><td>One-signer payout and non-allowlisted recipient</td><td>preprod</td><td class="no">refused on-chain</td></tr>
+    <tr><td>Stream funding + beneficiary claim</td><td>devnet</td><td class="yes">reproduced</td></tr>
+    <tr><td>Full attack matrix: over cap, removed recipient, 2 signers after 3-of-3</td><td>devnet</td><td class="no">refused on-chain</td></tr>
+    <tr><td>Close treasury: burn the unique token, empty the address</td><td>devnet</td><td class="yes">verified empty</td></tr>
+  </table>
+  <p class="lead" style="margin-top: 18px; font-size: 21px;">One command: <span class="mono">just demo</span> runs the whole flow on a local test network, attacks included. <span class="mono">just verify preprod</span> checks the live deployment: 9 OK.</p>
+  <p class="small" style="margin-top: 8px;">Security is the demo: every bad payout is refused by the smart contract before it reaches a block. Details in SECURITY.md.</p>
+  <div class="foot"><span>preprod = Cardano test network · devnet = local test network</span><span>3 / 9</span></div>
+</section>
+
+<!-- 5 -->
+<section class="slide">
+  <div class="kicker">Market</div>
+  <h2>Start with 60–150 organizations on Cardano that already hold a treasury.</h2>
+  <div class="grid3" style="margin-top: 2px;">
+    <div class="card">
+      <h3>Protocols &amp; DAOs</h3>
+      <p>5–20 people, paid in crypto, token vesting for investors. Team / Scale plan.</p>
+    </div>
+    <div class="card">
+      <h3>Projects raising</h3>
+      <p>Need an investor vesting schedule that is enforced, not promised.</p>
+    </div>
+    <div class="card">
+      <h3>Foundations &amp; grant programs</h3>
+      <p>Pay many teams by milestone with an audit trail. Enterprise plan.</p>
+    </div>
+  </div>
+  <div class="grid2" style="margin-top: 20px; align-items: end;">
+    <div>
+      <div class="chart" style="height: 195px;">
+        <div class="col"><div class="track" style="height: 140px;"><div class="barwrap" style="height: 20%;"><div class="val">12</div><div class="fill"></div></div></div><div class="name">Year 1<br/>conservative</div></div>
+        <div class="col"><div class="track" style="height: 140px;"><div class="barwrap" style="height: 56%;"><div class="val">34</div><div class="fill"></div></div></div><div class="name">Year 2<br/>base case</div></div>
+        <div class="col"><div class="track" style="height: 140px;"><div class="barwrap" style="height: 100%;"><div class="val">100</div><div class="fill"></div></div></div><div class="name">Year 3<br/>expansion</div></div>
+      </div>
+      <p class="note">Paying customers. Year 1 is deliberately small: 12 customers, not 34. Year 3 includes other chains.</p>
+    </div>
+    <div>
+      <p class="lead" style="font-size: 21px;">A small, honest beachhead. One foundation contract is worth about 20 small teams. The same engine can be adapted to other chains with the same accounting model.</p>
+      <p class="small" style="margin-top: 10px;">Cardano DeFi TVL ≈ $67M, ~63 tracked protocols. Source: AlphaGrowth, Sep 2026.</p>
+    </div>
+  </div>
+  <div class="foot"><span>60–150 organizations with a real treasury</span><span>4 / 9</span></div>
+</section>
+
+<!-- 6 -->
+<section class="slide">
+  <div class="kicker">Business model</div>
+  <h2>Charge for control and audit, not for seats.</h2>
+  <div class="grid2" style="align-items: start;">
+    <div>
+      <table>
+        <tr><th>Plan</th><th>Price</th><th>Includes</th></tr>
+        <tr><td>Free</td><td>$0</td><td>3 streams, 1 treasury</td></tr>
+        <tr><td>Team</td><td>$99/mo</td><td>25 streams</td></tr>
+        <tr><td>Scale</td><td>$349/mo</td><td>Unlimited, multi-treasury, roles, API</td></tr>
+        <tr><td>Enterprise</td><td>$2–5k/mo</td><td>Grant programs, onboarding, support agreement</td></tr>
+      </table>
+      <p class="note" style="margin-top: 10px;">Plus 0.2% on disbursed volume above $50k per customer per month. Billing is off-chain (card/Stripe); Fiscus never holds the money.</p>
+      <p class="lead" style="margin-top: 12px; font-size: 20px;">Why not per seat? AI makes seats cheap. The audit trail and the policy are not.</p>
+    </div>
+    <div>
+      <p class="small" style="margin: 0 0 4px; font-weight: 700; color: #0f766e; text-transform: uppercase; letter-spacing: .08em;">Base case: $10.8k monthly recurring revenue</p>
+      <div class="stack">
+        <div class="seg" style="width: 25.7%; background: #0f766e;">$2,772</div>
+        <div class="seg" style="width: 13.0%; background: #14b8a6;">$1,396</div>
+        <div class="seg" style="width: 46.4%; background: #155e75;">$5,000</div>
+        <div class="seg" style="width: 14.9%; background: #334155;">$1,600</div>
+      </div>
+      <div class="legend">
+        <span><span class="dot" style="background:#0f766e;"></span>28 Team × $99</span>
+        <span><span class="dot" style="background:#14b8a6;"></span>4 Scale × $349</span>
+        <span><span class="dot" style="background:#155e75;"></span>2 Enterprise × $2,500</span>
+        <span><span class="dot" style="background:#334155;"></span>Volume fee</span>
+      </div>
+      <p class="note" style="margin-top: 12px;">34 customers. Assumes ~$800k/month of chargeable disbursed volume for the 0.2% fee. These are assumptions, not promises.</p>
+    </div>
+  </div>
+  <div class="foot"><span>Year 1: 12 customers, ~$2k/month · Year 2: 34 customers, ~$10.8k/month</span><span>5 / 9</span></div>
+</section>
+
+<!-- 7 -->
+<section class="slide dark">
+  <div class="kicker">Go to market</div>
+  <h2>Direct sales. No paid ads.</h2>
+  <div class="grid3" style="margin-top: 12px;">
+    <div class="card">
+      <h3>1 · Design partners</h3>
+      <p>Start with the Cardano grant and foundation pool. Run one pilot treasury, then convert it to a paid plan.</p>
+    </div>
+    <div class="card">
+      <h3>2 · Auditor partners</h3>
+      <p>Accounting and audit firms bring clients that already need a trail. They are a channel, not a competitor.</p>
+    </div>
+    <div class="card">
+      <h3>3 · Community</h3>
+      <p>Cardano Discord, Catalyst, and one public case study per design partner. Content, not ads.</p>
+    </div>
+  </div>
+  <div class="grid2" style="margin-top: 24px;">
+    <div>
+      <p class="big">Cost to acquire a design partner: ~$0 cash.</p>
+      <p class="lead" style="margin-top: 8px;">Time: 2–4 weeks per partner. The first three partners are the milestone, not a big sales team.</p>
+    </div>
+    <div class="card">
+      <h3>Why this works for a solo builder</h3>
+      <p>Small number of high-value conversations. Each pilot produces a public case study, a reference, and a receipt on-chain. No paid ads. No sales team until year two.</p>
+    </div>
+  </div>
+  <div class="foot"><span>First 3 design partners → first 12 paying customers</span><span>6 / 9</span></div>
+</section>
+
+<!-- 8 -->
+<section class="slide">
+  <div class="kicker">Costs and margin</div>
+  <h2>About $500/month to run. About $2,000 with a lean builder stipend.</h2>
+  <div class="grid2" style="align-items: start;">
+    <div>
+      <table>
+        <tr><th>Monthly</th><th>Assumption</th></tr>
+        <tr><td>Infrastructure + database</td><td>$150</td></tr>
+        <tr><td>Chain provider (Demeter or Koios)</td><td>$0–200</td></tr>
+        <tr><td>Support + tools</td><td>$150</td></tr>
+        <tr><td><strong>Cash costs</strong></td><td><strong>~$500</strong></td></tr>
+        <tr><td>Builder stipend (6-month plan)</td><td>$1,500</td></tr>
+        <tr><td><strong>Total with stipend</strong></td><td><strong>~$2,000</strong></td></tr>
+      </table>
+      <p class="note" style="margin-top: 10px;">One-time: focused audit $5–8k; full protocol audit later $15–25k; legal + design $1–3k. These are assumptions and ranges, not quotes.</p>
+    </div>
+    <div>
+      <div class="chart" style="height: 170px;">
+        <div class="col"><div class="track" style="height: 120px;"><div class="barwrap" style="height: 100%;"><div class="val">$10.8k</div><div class="fill"></div></div></div><div class="name">Revenue</div></div>
+        <div class="col"><div class="track" style="height: 120px;"><div class="barwrap" style="height: 18.5%;"><div class="val">$2.0k</div><div class="fill" style="background: #b45309;"></div></div></div><div class="name">Costs with stipend</div></div>
+        <div class="col"><div class="track" style="height: 120px;"><div class="barwrap" style="height: 81.5%;"><div class="val">$8.8k</div><div class="fill" style="background: #047857;"></div></div></div><div class="name">Operating profit</div></div>
+      </div>
+      <p class="lead" style="margin-top: 14px; font-size: 19px;">At $10.8k monthly revenue: ~95% gross margin on cash costs, ~81% operating margin with the builder stipend.</p>
+      <p class="small" style="margin-top: 6px;">Gross margin = after hosting and support. Operating margin = after the builder stipend.</p>
+      <p class="small" style="margin-top: 4px;">Break-even: ~6 Team customers on cash costs; ~20 Team or 1 Enterprise with the stipend.</p>
+    </div>
+  </div>
+  <p class="lead" style="margin-top: 10px; font-size: 17px;"><strong>Six-month plan:</strong> $12k ($2k/month). <strong>Funding:</strong> prize (any tier) + design partners + contract work. Audit first, then runway. The $5k production grant, if awarded, is for mainnet only. No first place assumed.</p>
+  <div class="foot"><span>Conservative year 1. Lean stipend by choice; costs are assumptions.</span><span>7 / 9</span></div>
+</section>
+
+<!-- 9 -->
+<section class="slide">
+  <div class="kicker">Why this one</div>
+  <h2>Everyone enforces spends.<br/>The difference is what the chain records.</h2>
+  <table style="margin-top: 2px;">
+    <tr><th></th><th>A typical treasury</th><th>Fiscus</th></tr>
+    <tr><td>Audit record</td><td>none, or one per payout batch</td><td class="yes">one per outflow, claims and recoveries included</td></tr>
+    <tr><td>Expense label</td><td>an app convention</td><td class="yes">enforced by the token rule</td></tr>
+    <tr><td>Auditor</td><td>whoever runs the app</td><td class="yes">a fixed output, set by the token rule</td></tr>
+    <tr><td>Vesting</td><td>a separate tool</td><td class="yes">the same cap and receipt model</td></tr>
+    <tr><td>On-chain code</td><td>a large custom smart contract</td><td class="yes">library components + one small policy</td></tr>
+  </table>
+  <p class="lead" style="margin-top: 20px;">A batched record hides individual claims. This trail does not. Once a treasury's history lives in receipts, leaving means abandoning the trail.</p>
+  <div class="foot"><span>ADRs 0002, 0007, 0009</span><span>8 / 9</span></div>
+</section>
+
+<!-- 10 -->
+<section class="slide dark">
+  <div class="kicker">Next</div>
+  <h2>What the prize buys</h2>
+  <ul style="max-width: 1080px;">
+    <li><strong>Audit</strong> the receipt policy, scoped to the prize.</li>
+    <li><strong>Three design partners</strong> from the Cardano grant and foundation pool.</li>
+    <li><strong>Mainnet readiness:</strong> stablecoin caps, policy upgrade path, operator guide. The $5k production grant, if awarded, is ring-fenced for this.</li>
+  </ul>
+  <p class="lead" style="margin-top: 16px; font-size: 19px;"><strong>Team:</strong> solo builder, 18 years shipping production systems. <strong>Shipped:</strong> live preprod, 22 smart-contract tests, 39 UI tests, one-command demo. <strong>Next:</strong> three design partners and an audit.</p>
+  <p class="small" style="margin-top: 8px;">No first place assumed: any prize tier extends runway. Built with the hackathon stack: cardano-init, ContractsLibrary, MeshJS, Aiken, Yaci DevKit. The receipt policy stays open source; any foundation can audit grant disbursements.</p>
+  <p class="big" style="margin-top: 24px;">Fiscus — the treasury that can prove what it paid, to whom, and why.</p>
+  <p class="lead" style="margin-top: 14px;">github.com/azaqero/fiscus · consultores-tic.com · preprod</p>
+  <div class="foot"><span>Cardano DevX Hackathon 2026</span><span>9 / 9</span></div>
+</section>
+
+</body>
+</html>
