@@ -101,19 +101,6 @@ preprod) and paste a Blockfrost-compatible provider URL in the settings panel
 The app reads the tenant record from `deployments/preprod.json`, so it shows the
 live preprod treasury without any extra configuration.
 
-### Static export (optional)
-
-For a host without Node or SSH, build the static app and upload `frontend/out/`:
-
-```bash
-just -f frontend/Justfile build-static
-```
-
-The public treasury page works with a runtime provider key. The operator
-workspace (`/app`) still needs the platform backend and PostgreSQL; without it,
-`/app` sends you to `/login` with an explanation. The judged path does not
-depend on the hosted build.
-
 The public page (`/`) is chain-only: rules, balance, streams, claims, deposits
 and auditor receipts come from the chain. The operator workspace (`/app` —
 approvals, billing, reports, directory, roles) is served by `platform/` and

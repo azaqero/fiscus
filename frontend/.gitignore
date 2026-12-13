@@ -2,4 +2,3 @@ node_modules/
 .next/
 tsconfig.tsbuildinfo
 .env.local
-out/
